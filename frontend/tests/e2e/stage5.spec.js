@@ -101,7 +101,7 @@ test('operational reports, account state, version conflicts and overdue order ac
   try {
     const [adminPage, ownerPage, customerPage] = await Promise.all(contexts.map((context) => context.newPage()))
     await Promise.all([login(adminPage, admin, 'ADMIN'), login(ownerPage, owner, 'INSTITUTION'), login(customerPage, customer, 'CUSTOMER')])
-    await expect(ownerPage.getByRole('heading', { name: /今日工作量/ })).toBeVisible()
+    await expect(ownerPage.getByRole('heading', { name: '今日履约', exact: true })).toBeVisible()
     await expect(adminPage.getByRole('heading', { name: '平台概览' })).toBeVisible()
     await ownerPage.getByRole('button', { name: '寄养运营', exact: true }).click()
     await ownerPage.getByRole('link', { name: '机构客户' }).click()

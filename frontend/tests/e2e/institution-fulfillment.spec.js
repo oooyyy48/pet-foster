@@ -4,7 +4,7 @@ const zone = 'Asia/Shanghai'
 const today = '2026-12-05'
 const row = (id, checkOut = today) => ({
   id: String(id), orderNo: `PF-${id}`, petName: id === 17 ? '布丁' : '小满',
-  serviceName: '猫咪独立照护', checkIn: '2026-12-04', checkOut,
+  serviceName: '猫咪独立照护', checkIn: '2026-12-03', checkOut,
 })
 
 async function start(page) {
@@ -44,6 +44,7 @@ test('fulfillment keeps the selected queue and page when opening an action and r
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)
   await page.goto('/institution/dashboard')
+  await expect(page.getByRole('button', { name: '打开功能菜单' })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByText('今天没有待登记入住的订单。')).toBeVisible()
   const queue = page.getByRole('navigation', { name: '履约队列' })
   await queue.getByRole('link', { name: /待填日报/ }).focus()
@@ -69,6 +70,9 @@ test('checkout shows overdue before due today; a failed refresh retains records'
   if (process.env.E2E_FULFILLMENT_SCREENSHOTS) {
     await page.screenshot({ path: info.outputPath('fulfillment-desktop.png') })
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await expect(page.getByRole('button', { name: '打开功能菜单' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(links).toHaveCount(2)
     await page.screenshot({ path: info.outputPath('fulfillment-mobile.png') })
   }
   fixture.fail(true)
