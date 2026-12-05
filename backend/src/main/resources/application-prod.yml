@@ -7,4 +7,4 @@ spring:
 foster:
   assistant:
     faq-mode: RULE_ONLY
-  demo-topup-enabled: ${DEMO_TOPUP_ENABLED:true}
+  demo-topup-enabled: ${DEMO_TOPUP_ENABLED:false}
