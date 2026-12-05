@@ -44,9 +44,9 @@ const routes = [
     meta: { requiresAuth: true, roles: ['INSTITUTION'] },
     children: [
       { path: '', redirect: { name: 'institution-dashboard' } },
-      { path: 'dashboard', name: 'institution-dashboard', meta: { title: '机构工作台', reportMode: 'institutionDashboard' }, component: () => import('@/features/reporting/ReportsPage.vue') },
+      { path: 'dashboard', name: 'institution-dashboard', meta: { title: '机构工作台' }, component: () => import('@/features/reporting/InstitutionFulfillmentPage.vue') },
       { path: 'wallet', name: 'institution-wallet', meta: { title: '机构钱包' }, component: () => import('@/features/wallet/InstitutionWalletPage.vue') },
-      { path: 'reports', name: 'institution-reports', meta: { title: '订单报表', reportMode: 'institution' }, component: () => import('@/features/reporting/ReportsPage.vue') },
+      { path: 'reports', name: 'institution-reports', meta: { title: '订单报表' }, component: () => import('@/features/reporting/ReportsPage.vue') },
       { path: 'customers', name: 'institution-customers', meta: { title: '机构客户' }, component: () => import('@/features/reporting/CustomersPage.vue') },
       { path: 'customers/:id', name: 'institution-customer', meta: { title: '客户历史订单' }, component: () => import('@/features/reporting/CustomersPage.vue') },
       { path: 'orders', name: 'institution-orders', meta: { title: '寄养预约', orderRole: 'institution' }, component: () => import('@/features/orders/OrderListPage.vue') },

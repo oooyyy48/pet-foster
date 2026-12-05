@@ -27,6 +27,8 @@ $env:BOOTSTRAP_ADMIN_PASSWORD = Read-Host -MaskInput '首个管理员密码'
 
 `JWT_SECRET` 最少 32 字节，重启后需保留现有令牌时使用同一个环境密钥。默认有效期 30 分钟，可用 `JWT_TTL` 调整到 1 秒至 1 小时。JWT 签发后每次受保护请求会重新读取账号状态，账号禁用期间既有 JWT 返回 `401`。使用 `SPRING_PROFILES_ACTIVE=prod` 启用生产配置，显式提供数据源、JWT 密钥和允许跨域的前端来源 `CORS_ALLOWED_ORIGINS`。
 
+IntelliJ IDEA 打开仓库根目录后，在 Maven 面板关联 `backend/pom.xml` 并同步。`FosterApplication` 的主类是 `com.pawneighbors.foster.FosterApplication`，运行配置使用 Maven 导入的 `foster` 模块类路径及 JDK 21，而不是根目录 `pet-foster` 模块。数据库等变量在本地会话或私有运行配置中提供，不提交 `.idea`、`.env` 或 `application-local.yml`。
+
 ## 将已有数据库交给 Flyway
 
 确认 `DB_URL` 指向已有本项目业务表、且没有 `flyway_schema_history` 的数据库，备份后停止旧版服务。使用上面的数据库连接配置，并仅在首次启动启用基线。Flyway 将既有表视作版本 1，再执行 V2 和 V3，补齐账号资料和恢复码字段。已生成的恢复码、凭据版本和已保存的平台配置会保留。
@@ -107,7 +109,7 @@ V4 增加宠物照片关联，V5 增加模拟账务，V6 增加客服答复元�
 
 金额响应采用两位小数字符串，币种为人民币。相同请求编号改变核心参数时返回 `409 REQUEST_CONFLICT`。套餐若有独立取消规则，优先于平台默认值，实际退款还受原支付流水和申请金额限制。批准部分退款同样结束该订单并释放未履约容量。已入住订单的退款服务支持在批准时传入 `actualCheckoutAt`，审核通过后按实际离店时间结算容量。
 
-模拟充值默认开放，可设置 `DEMO_TOPUP_ENABLED=false` 关闭入口和接口。充值请求可传 `method`，接受 `WECHAT`、`ALIPAY`、`BANK_CARD`。省略时兼容旧客户端，历史流水的方式为空。支付期限读取 `ORDER_PAYMENT_TIMEOUT_MINUTES` 平台参数。超时任务默认每 30 秒检查一次，可用 `ORDER_TIMEOUT_SCAN_DELAY` 调整间隔，或用 `ORDER_TIMEOUT_JOB_ENABLED=false` 在测试环境关闭。超时、拒单、取消及退款结果与相关容量和通知任务在同一事务提交。
+本地演示环境默认开放模拟充值，`prod` 默认关闭；部署应不设置该变量或显式设置 `DEMO_TOPUP_ENABLED=false`。关闭时界面隐藏入口，接口拒绝写入。充值请求可传 `method`，接受 `WECHAT`、`ALIPAY`、`BANK_CARD`。省略时兼容旧客户端，历史流水的方式为空。支付期限读取 `ORDER_PAYMENT_TIMEOUT_MINUTES` 平台参数。超时任务默认每 30 秒检查一次，可用 `ORDER_TIMEOUT_SCAN_DELAY` 调整间隔，或用 `ORDER_TIMEOUT_JOB_ENABLED=false` 在测试环境关闭。超时、拒单、取消及退款结果与相关容量和通知任务在同一事务提交。
 
 ### 机构钱包与平台财务
 
@@ -154,6 +156,9 @@ Flyway V5 增加费率、结算和机构账务表。此前完结的订单保留�
 | `GET /admin/dashboard/report/export` | **仅站长**可下载所选 `from`、`to`、`institutionId` 的日汇总 CSV。`compare=true` 可附上一等长区间；`comparisonThrough` 可固定到页面显示的本期可比截止日。`period` 和 `comparable` 区分两期与未纳入比较的日期；单机构充值留空。导出重新读取数据，不含客户信息或逐笔明细 |
 | `GET /admin/complaints?unresolved=true` | 管理员未结投诉列表及分页总数，包含 `OPEN` 和 `IN_PROGRESS`，不可与单项 `status` 同时指定 |
 | `GET /institution/dashboard` | 今日入住、离店、待确认、待支付计数，最多 20 条待办订单，附所选期间汇总 |
+| `GET /institution/dashboard/fulfillment` | 已审核机构的今日履约。`queue` 为 `CHECK_IN`（默认）、`DAILY_RECORD` 或 `CHECK_OUT`，`page` 从 1 开始，每页 10 条。响应包含机构当地日期、时区、生成时间、全部待办计数和所选队列分页。 |
+
+「待入住」仅含机构当地当天计划入住的已付款订单；逾期未入住走既有异常处置流程。「待填日报」仅含已实际入住、未实际离店且允许填报、当天尚未填报的订单（包含已入住但正在审核退款的订单）。「待离店」包含今天到期或更早到期、仍处于已入住状态的订单，按计划离店日从早到晚排列。该接口不改变状态，按当前登录机构限制范围；入住、日报和离店仍走原有写入接口。
 | `GET /institution/customers`、`GET /institution/customers/{id}`、`GET /institution/customers/{id}/orders` | 查询本机构的客户及其本机构订单历史 |
 | `GET /institution/reports/orders`、`GET /institution/reports/orders/export` | 读取每日订单、支付、退款和净额，或以相同筛选导出 UTF-8 CSV |
 

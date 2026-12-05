@@ -21,6 +21,7 @@ import AdminOrderActions from './AdminOrderActions.vue'
 import PetCard from '@/features/customer-profile/PetCard.vue'
 import PetDetailDialog from '@/features/customer-profile/PetDetailDialog.vue'
 import { createSession } from '@/features/assistant/api'
+import { fulfillmentLocation, fulfillmentQuery, fulfillmentQueues } from '@/features/reporting/fulfillment'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,13 +61,22 @@ const allowed = computed(() => {
   if (deadline.value && remaining.value > 0) return ['payments/wallet', 'cancel']
   return []
 })
-watch(() => [canShowHealth.value, route.hash, id.value], async ([show, hash]) => {
-  if (!show || hash !== '#health-records') return
+const fulfillmentReturn = computed(() => {
+  if (role.value !== 'institution' || !fulfillmentQueues.some(item => item.key === route.query.fulfillment)) return null
+  const { queue, page } = fulfillmentQuery({ queue: route.query.fulfillment, page: route.query.taskPage })
+  return fulfillmentLocation(queue, page)
+})
+const hasOrderActions = computed(() => role.value === 'institution' && (allowed.value.length > 0 || !!deadline.value))
+watch(() => [order.value?.id, route.hash, id.value, detail.pending.value], async ([loadedId, hash, currentId, pending]) => {
+  if (loadedId !== currentId || pending || !['#health-records', '#order-actions'].includes(hash)) return
+  if (hash === '#order-actions' && role.value !== 'institution') return
+  if (hash === '#health-records' && !canShowHealth.value) return
   await nextTick()
-  const section = document.getElementById('health-records')
+  if (route.params.id !== currentId || route.hash !== hash) return
+  const section = document.getElementById(hash.slice(1))
   section?.scrollIntoView()
   section?.querySelector('h2')?.focus({ preventScroll: true })
-})
+}, { immediate: true })
 watch(() => [order.value?.id, route.hash, id.value], async ([loadedOrderId, hash, currentId]) => {
   if (role.value !== 'customer' || loadedOrderId !== currentId
       || !['#order-refunds', '#order-complaints'].includes(hash)) return
@@ -145,7 +155,8 @@ function submit() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: role + '-orders', query: route.query }">{{ role === 'admin' ? '返回平台订单' : '返回预约列表' }}</RouterLink>
+  <RouterLink v-if="fulfillmentReturn" :to="fulfillmentReturn">返回今日履约</RouterLink>
+  <RouterLink v-else :to="{ name: role + '-orders', query: route.query }">{{ role === 'admin' ? '返回平台订单' : '返回预约列表' }}</RouterLink>
   <div class="page-heading">
     <h1>预约详情</h1>
     <div class="actions">
@@ -175,8 +186,10 @@ function submit() {
         :refreshing="detail.pending.value" @changed="detail.reload" />
       <p v-if="role === 'institution' && order.status === 'CONFIRMED' && !allowed.includes('check-in')">请在 {{ order.timeZone }} 当地的计划入住日（{{ order.checkIn }}）登记入住。</p>
       <p v-if="role === 'customer' && order.status === 'CONFIRMED' && wallet.data.value">模拟钱包余额 <MoneyAmount :value="wallet.data.value.balance" /></p>
-      <section v-if="deadline || allowed.length" class="work-section">
-        <h2>{{ deadline ? (role === 'customer' ? '模拟支付' : '付款进度') : '预约操作' }}</h2>
+      <section v-if="deadline || allowed.length || (fulfillmentReturn && route.hash === '#order-actions')"
+        :id="role === 'institution' ? 'order-actions' : undefined" class="work-section">
+        <h2 :tabindex="role === 'institution' ? -1 : undefined">{{ deadline ? (role === 'customer' ? '模拟支付' : '付款进度') : '预约操作' }}</h2>
+        <p v-if="fulfillmentReturn && !hasOrderActions">此预约目前没有可办理的操作。请返回今日履约查看最新待办。</p>
         <template v-if="deadline">
           <p>支付截止 {{ formatTime(deadline, order.timeZone) }}（{{ order.timeZone }}）</p>
           <p v-if="remaining" class="order-countdown">剩余 {{ timerLabel }}</p>

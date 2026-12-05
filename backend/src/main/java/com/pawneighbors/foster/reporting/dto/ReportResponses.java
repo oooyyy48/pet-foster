@@ -2,6 +2,8 @@ package com.pawneighbors.foster.reporting.dto;
 
 import com.pawneighbors.foster.booking.dto.OrderResponses;
 import com.pawneighbors.foster.booking.model.OrderException;
+import com.pawneighbors.foster.common.web.PageResult;
+import com.pawneighbors.foster.reporting.model.FulfillmentQueue;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -60,6 +62,18 @@ public final class ReportResponses {
 
     public record InstitutionDashboard(LocalDate today, Workload workload,
                                        List<OrderResponses.Summary> nextOrders, Report report) {
+    }
+
+    public record FulfillmentCounts(long checkIns, long dailyRecords, long checkOuts,
+                                    long awaitingConfirmation, long awaitingPayment) {
+    }
+
+    public record FulfillmentItem(String id, String orderNo, String petName, String serviceName,
+                                  LocalDate checkIn, LocalDate checkOut) {
+    }
+
+    public record InstitutionFulfillment(LocalDate today, String timeZone, Instant generatedAt, FulfillmentCounts counts,
+                                         FulfillmentQueue queue, PageResult<FulfillmentItem> orders) {
     }
 
     public record Customer(String id, String nickname, String phone, long orders, Instant lastOrderAt) {

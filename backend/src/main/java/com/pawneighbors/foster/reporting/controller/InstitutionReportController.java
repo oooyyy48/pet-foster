@@ -4,6 +4,8 @@ import com.pawneighbors.foster.booking.dto.OrderResponses;
 import com.pawneighbors.foster.common.web.ApiResponse;
 import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.reporting.dto.ReportResponses;
+import com.pawneighbors.foster.reporting.model.FulfillmentQueue;
+import com.pawneighbors.foster.reporting.service.InstitutionFulfillmentService;
 import com.pawneighbors.foster.reporting.service.ReportCsv;
 import com.pawneighbors.foster.reporting.service.ReportingService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
@@ -25,15 +27,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/institution")
 public class InstitutionReportController {
     private final ReportingService reports;
+    private final InstitutionFulfillmentService fulfillment;
 
-    public InstitutionReportController(ReportingService reports) {
+    public InstitutionReportController(ReportingService reports, InstitutionFulfillmentService fulfillment) {
         this.reports = reports;
+        this.fulfillment = fulfillment;
     }
 
     @GetMapping("/dashboard")
     public ApiResponse<ReportResponses.InstitutionDashboard> dashboard(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
         return ApiResponse.success(reports.institutionDashboard(actor, from, to));
+    }
+
+    @GetMapping("/dashboard/fulfillment")
+    public ApiResponse<ReportResponses.InstitutionFulfillment> fulfillment(@AuthenticationPrincipal CurrentActor actor,
+            @RequestParam(defaultValue = "CHECK_IN") FulfillmentQueue queue,
+            @RequestParam(defaultValue = "1") @Positive @Max(100000) long page) {
+        return ApiResponse.success(fulfillment.read(actor, queue, page));
     }
 
     @GetMapping("/reports/orders")

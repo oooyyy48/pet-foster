@@ -8,35 +8,24 @@ import { ApiError } from '@/shared/api/api-error'
 import { privateObjectUrl, releasePrivateObjectUrl } from '@/shared/media/download'
 import ReadState from '@/shared/ui/ReadState.vue'
 import WriteState from '@/shared/ui/WriteState.vue'
-import { orderStatuses } from '@/features/orders/status'
 import { exportOrders, getReport } from './api'
 import { reportFilename, reportMetrics } from './metrics'
 
 const ReportChart = defineAsyncComponent(() => import('./ReportChart.vue'))
 const route = useRoute()
 const router = useRouter()
-const mode = computed(() => route.meta.reportMode)
 const filters = computed(() => ({
-  mode: mode.value, from: typeof route.query.from === 'string' ? route.query.from : '', to: typeof route.query.to === 'string' ? route.query.to : '',
+  from: typeof route.query.from === 'string' ? route.query.from : '', to: typeof route.query.to === 'string' ? route.query.to : '',
 }))
 const range = reactive({ from: '', to: '' })
 const editingRange = ref(false)
-const response = useRead(filters, ({ mode, from, to }, signal) => getReport(mode, { from: from || undefined, to: to || undefined }, signal),
+const response = useRead(filters, ({ from, to }, signal) => getReport({ from: from || undefined, to: to || undefined }, signal),
   { keepDataOnReload: true, keepDataOnChange: true })
-const report = computed(() => {
-  if (response.dataSource.value?.mode !== mode.value) return null
-  return mode.value === 'institution' ? response.data.value : response.data.value?.report
-})
+const report = response.data
 const staleRange = computed(() => !!report.value && response.dataSource.value !== filters.value)
-const overview = computed(() => mode.value === 'institutionDashboard' ? response.data.value?.workload : null)
 const monetary = ref(false)
 const formError = ref('')
 const download = useWrite()
-const params = [
-  ['checkIns', '今日入住'], ['checkOuts', '今日离店'],
-  ['awaitingConfirmation', '待确认预约', 'institution-orders', { status: 'PENDING_CONFIRMATION' }],
-  ['awaitingPayment', '待支付预约', 'institution-orders', { status: 'AWAITING_PAYMENT' }],
-]
 const metrics = reportMetrics.filter(([key]) => key !== 'topupAmount')
 watch(filters, ({ from, to }) => {
   Object.assign(range, { from, to })
@@ -80,7 +69,6 @@ function csv() {
   <header class="page-heading">
     <h1>{{ route.meta.title }}</h1>
     <div class="actions">
-      <RouterLink v-if="mode === 'institutionDashboard'" class="button button-quiet" :to="{ name: 'institution-reports', query: route.query }">订单报表</RouterLink>
       <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
     </div>
   </header>
@@ -98,29 +86,10 @@ function csv() {
         <p role="status">报表更新失败，仍显示上次成功读取的数据。</p>
         <button type="button" class="button button-quiet" @click="response.reload">重试报表</button>
       </div>
-      <section v-if="overview" class="work-section">
-        <h2>今日工作量 · {{ response.data.value.today }}</h2>
-        <dl class="metric-grid">
-          <div v-for="[key, label, name, query] in params" :key="key">
-            <dt><RouterLink v-if="name" :to="{ name, query }">{{ label }}</RouterLink><template v-else>{{ label }}</template></dt>
-            <dd>{{ overview[key] }}</dd>
-          </div>
-        </dl>
-      </section>
-      <section v-if="mode === 'institutionDashboard'" class="work-section">
-        <h2>待办订单</h2>
-        <p v-if="!response.data.value.nextOrders.length">暂无待办订单。</p>
-        <ul v-else class="plain-list records">
-          <li v-for="item in response.data.value.nextOrders" :key="item.id" class="page-heading">
-            <div><RouterLink :to="{ name: 'institution-order', params: { id: item.id } }">{{ item.serviceName }} · {{ item.orderNo }}</RouterLink><p>{{ item.checkIn }} 至 {{ item.checkOut }}</p></div>
-            <span class="order-status">{{ orderStatuses[item.status] }}</span>
-          </li>
-        </ul>
-      </section>
       <section class="work-section">
         <div class="page-heading">
           <div><h2>订单与模拟账务</h2><p>{{ report.from }} 至 {{ report.to }}（含首尾） · {{ report.timeZone }}</p></div>
-          <button v-if="mode === 'institution'" type="button" class="button button-quiet"
+          <button type="button" class="button button-quiet"
             :disabled="staleRange || response.pending.value || download.pending.value" @click="csv">下载 CSV</button>
         </div>
         <p>生成于 {{ formatTime(report.generatedAt, report.timeZone) }} · {{ report.currency }} · 模拟钱包</p>

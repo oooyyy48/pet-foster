@@ -99,14 +99,26 @@ test('fulfillment, private media, notifications, community and checked-in refund
       await call(request, 'POST', '/orders/' + order.id + '/payments/wallet', customerToken)
       return order.id
     }
-    async function checkIn(id) {
-      await ownerPage.goto('/institution/orders/' + id)
+    async function checkIn(id, fromWorkstation = false) {
+      if (fromWorkstation) {
+        await ownerPage.goto('/institution/dashboard')
+        await ownerPage.getByRole('link', { name: /登记入住：小圆/ }).click()
+        await expect(ownerPage).toHaveURL(`/institution/orders/${id}?fulfillment=CHECK_IN#order-actions`)
+        await expect(ownerPage.getByRole('heading', { name: '预约操作' })).toBeFocused()
+      } else {
+        await ownerPage.goto('/institution/orders/' + id)
+      }
       await ownerPage.getByRole('button', { name: '登记入住', exact: true }).click()
       await ownerPage.getByRole('button', { name: '确认登记入住' }).click()
       await expect(ownerPage.locator('.order-summary .order-status')).toHaveText('已入住')
     }
     const id = await paidOrder()
-    await checkIn(id)
+    await checkIn(id, true)
+    await ownerPage.getByRole('link', { name: '返回今日履约' }).click()
+    await expect(ownerPage.getByText('今天没有待登记入住的订单。')).toBeVisible()
+    await ownerPage.getByRole('link', { name: /待填日报/ }).click()
+    await ownerPage.getByRole('link', { name: /填写日报：小圆/ }).click()
+    await expect(ownerPage.getByRole('heading', { name: '健康日报' })).toBeFocused()
     await ownerPage.getByRole('button', { name: '填写日报' }).click()
     await expect(ownerPage.getByLabel('记录日期')).toHaveAttribute('min', day(0))
     await expect(ownerPage.getByLabel('记录日期')).toHaveAttribute('max', day(0))
@@ -120,6 +132,9 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await expect(ownerPage.getByText('入住以来的日期均已登记。')).toBeVisible()
     const records = await call(request, 'GET', '/orders/' + id + '/health-records', customerToken)
     expect(records).toHaveLength(1)
+    await ownerPage.getByRole('link', { name: '返回今日履约' }).click()
+    await expect(ownerPage.getByText('今天没有待填写的健康日报。')).toBeVisible()
+    await ownerPage.goto('/institution/orders/' + id)
     const duplicate = await request.post(api + '/institution/orders/' + id + '/health-records', {
       headers: { Authorization: 'Bearer ' + ownerToken }, data: { recordDate: day(0), appetiteStatus: '正常', energyStatus: '正常', stoolStatus: '正常', abnormal: false },
     })

@@ -50,6 +50,57 @@ class PhaseFiveMySqlTest {
     }
 
     @Test
+    void fulfillmentQueuesUseLocalDateAndOrderStateAndDoNotLeakAcrossInstitutions() {
+        var zone = java.time.ZoneOffset.UTC;
+        var utcToday = LocalDate.now(zone);
+        String localZone = LocalDate.now(ZoneId.of("Pacific/Kiritimati")).equals(utcToday)
+                ? "Pacific/Honolulu" : "Pacific/Kiritimati";
+        var shop = institution(localZone);
+        var other = institution(localZone);
+        var owner = shop.owner().token();
+        var customer = customer();
+        var today = LocalDate.now(ZoneId.of(localZone));
+        var first = fulfillmentOrder(shop, customer, today, today.plusDays(2), "CONFIRMED");
+        for (int i = 0; i < 10; i++) fulfillmentOrder(shop, customer, today, today.plusDays(1), "CONFIRMED");
+        fulfillmentOrder(shop, customer, today.minusDays(1), today.plusDays(1), "CONFIRMED");
+        fulfillmentOrder(shop, customer, today.plusDays(1), today.plusDays(2), "CONFIRMED");
+        var late = fulfillmentOrder(shop, customer, today.minusDays(3), today.minusDays(1), "CHECKED_IN");
+        var due = fulfillmentOrder(shop, customer, today.minusDays(2), today, "CHECKED_IN");
+        var waitingRefund = fulfillmentOrder(shop, customer, today.minusDays(2), today, "REFUND_PENDING");
+        var recorded = fulfillmentOrder(shop, customer, today.minusDays(1), today.plusDays(1), "CHECKED_IN");
+        ok("POST", "/institution/orders/" + recorded + "/health-records", owner,
+                Map.of("recordDate", today.toString(), "appetiteStatus", "正常", "energyStatus", "正常", "stoolStatus", "正常"), 201);
+        fulfillmentOrder(other, customer, today, today.plusDays(1), "CONFIRMED");
+
+        String base = "/institution/dashboard/fulfillment";
+        var checkIns = ok("GET", base, owner, null, 200);
+        assertThat(checkIns.path("today").asString()).isEqualTo(today.toString());
+        assertThat(checkIns.path("timeZone").asString()).isEqualTo(localZone);
+        assertThat(checkIns.path("counts").path("checkIns").asInt()).isEqualTo(11);
+        assertThat(checkIns.path("orders").path("items").size()).isEqualTo(10);
+        assertThat(checkIns.path("orders").path("items").get(0).path("id").asString()).isEqualTo(Long.toString(first));
+        assertThat(checkIns.path("orders").path("items").get(0).path("petName").asString()).isEqualTo("团团");
+        var next = ok("GET", base + "?page=2", owner, null, 200).path("orders");
+        assertThat(next.path("items").size()).isEqualTo(1);
+        assertThat(next.path("total").asInt()).isEqualTo(11);
+        var checkout = ok("GET", base + "?queue=CHECK_OUT", owner, null, 200).path("orders");
+        assertThat(checkout.path("items").valueStream().map(item -> item.path("id").asLong()).toList())
+                .containsExactly(late, due);
+        var daily = ok("GET", base + "?queue=DAILY_RECORD", owner, null, 200).path("orders");
+        assertThat(daily.path("items").valueStream().map(item -> item.path("id").asLong()).toList())
+                .containsExactly(late, due, waitingRefund);
+        ok("POST", "/institution/orders/" + late + "/health-records", owner,
+                Map.of("recordDate", today.toString(), "appetiteStatus", "正常", "energyStatus", "正常", "stoolStatus", "正常"), 201);
+        assertThat(ok("GET", base + "?queue=DAILY_RECORD", owner, null, 200).path("orders").path("total").asInt()).isEqualTo(2);
+        assertThat(ok("GET", base, other.owner().token(), null, 200).path("orders").path("total").asInt()).isEqualTo(1);
+        ok("GET", base, customer.identity().token(), null, 403);
+        ok("GET", base + "?page=0", owner, null, 400);
+        ok("GET", base + "?queue=INVALID", owner, null, 400);
+        db.update("UPDATE institution SET status='PENDING' WHERE id=?", other.id());
+        ok("GET", base, other.owner().token(), null, 403);
+    }
+
+    @Test
     void alignsCrossMidnightReportsExportsAndInstitutionCustomerScope() {
         var a = institution("Asia/Shanghai");
         var b = institution("America/Los_Angeles");
@@ -500,6 +551,22 @@ class PhaseFiveMySqlTest {
                     ?,'2020-03-08 18:00:00',?,?,?,?)
                 """, number, customer.identity().id(), shop.id(), shop.service(), customer.pet(), number, shop.zone(), status,
                 paid, checkedIn, checkedOut, created);
+        return db.queryForObject("SELECT id FROM foster_order WHERE order_no=?", Long.class, number);
+    }
+
+    private long fulfillmentOrder(Shop shop, Customer customer, LocalDate in, LocalDate out, String status) {
+        String number = UUID.randomUUID().toString();
+        var reference = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
+        var checkedIn = status.equals("CONFIRMED") ? null : reference.minusHours(2);
+        db.update("""
+                INSERT INTO foster_order (order_no,customer_account_id,institution_id,service_id,pet_id,create_request_id,
+                    check_in_date,check_out_date,stay_time_zone,nights,service_name_snapshot,nightly_price_snapshot,total_amount,
+                    cancellation_rule_snapshot,status,pay_deadline_at,paid_at,checked_in_at,created_at)
+                VALUES (?,?,?,?,?,?,?,?,?,DATEDIFF(?,?),'照护',60,60 * DATEDIFF(?,?),
+                    JSON_OBJECT('version',1,'beforeCheckInRatio',1,'afterCheckInRatio',0.5,'roundingMode','HALF_UP'),
+                    ?,?,?,?,?)
+                """, number, customer.identity().id(), shop.id(), shop.service(), customer.pet(), number, in, out, shop.zone(),
+                out, in, out, in, status, reference.minusHours(3), reference.minusHours(4), checkedIn, reference.minusHours(5));
         return db.queryForObject("SELECT id FROM foster_order WHERE order_no=?", Long.class, number);
     }
 
