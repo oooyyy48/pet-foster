@@ -1,0 +1,88 @@
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem .35rem;
+}
+.chart-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  min-block-size: 36px;
+  padding: .2rem .5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.chart-legend button:hover,
+.chart-legend button[aria-pressed="true"] {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  border-color: #b7c5ad;
+}
+.chart-legend-swatch {
+  inline-size: .78rem;
+  block-size: .52rem;
+  border-radius: 2px;
+  background: var(--series-color);
+}
+.chart-legend-swatch.is-dashed {
+  block-size: 0;
+  border-block-start: 2px dashed var(--series-color);
+  border-radius: 0;
+  background: none;
+}
+.report-chart-widget { min-inline-size: 0; margin-block-start: .65rem; }
+.report-chart-widget .report-chart { margin-block-start: .05rem; margin-block-end: .2rem; }
+.report-chart-reading {
+  min-block-size: 1.5rem;
+  color: var(--accent-hover);
+  font-size: .83rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.report-role-chart {
+  min-inline-size: 0;
+  margin-block-start: .85rem;
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--line);
+}
+.report-role-chart h3 { margin: 0; font-size: 1rem; }
+.report-role-chart > p { margin-block-start: .2rem; font-size: .82rem; }
+.report-role-content {
+  display: grid;
+  grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: .25rem clamp(.5rem, 3vw, 1.5rem);
+}
+.report-role-graphic { position: relative; }
+.report-role-canvas { block-size: 12rem; inline-size: 100%; }
+.report-role-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .15rem;
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+}
+.report-role-center strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.report-role-center span { color: var(--muted); font-size: .74rem; }
+.report-role-content .chart-legend { justify-content: start; }
+.report-role-content .report-chart-reading { margin: .25rem .5rem 0; text-align: start; }
+@media (max-width: 520px) {
+  .report-role-content { grid-template-columns: minmax(0, 1fr); }
+  .report-role-content .chart-legend { justify-content: center; }
+  .report-role-content .report-chart-reading { text-align: center; }
+}
+@media (pointer: coarse) {
+  .chart-legend button { min-block-size: 44px; }
+}

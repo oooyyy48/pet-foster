@@ -1,0 +1,21 @@
+# Machine-local configuration and credentials
+**/.idea/
+*.iml
+.env
+.env.*
+!.env.example
+/backend/src/main/resources/application-local.yml
+/backend/src/main/resources/application-local.yaml
+/backend/src/main/resources/application-local.properties
+*.pem
+*.key
+*.p12
+*.jks
+
+# Runtime data and generated output (back up separately)
+/uploads/
+/log/
+/out/
+**/.impeccable/
+.DS_Store
+Thumbs.db

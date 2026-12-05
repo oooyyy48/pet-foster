@@ -1,0 +1,255 @@
+package com.pawneighbors.foster.institution;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@EnabledIfEnvironmentVariable(named = "FOSTER_TEST_DB_URL", matches = "jdbc:mysql:.+")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "foster.jwt.secret=phase-two-integration-test-only-secret")
+class PhaseTwoMySqlTest {
+    private static final String ADMIN = phone();
+    private static final String PASSWORD = "local-test-only-Stage2";
+    private static final String PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFxsAAAAASUVORK5CYII=";
+    @TempDir static Path uploads;
+
+    @DynamicPropertySource
+    static void testProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> System.getenv("FOSTER_TEST_DB_URL"));
+        registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("FOSTER_TEST_DB_USER", "root"));
+        registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("FOSTER_TEST_DB_PASSWORD", ""));
+        registry.add("foster.bootstrap.admin-phone", () -> ADMIN);
+        registry.add("foster.bootstrap.admin-password", () -> PASSWORD);
+        registry.add("foster.upload-root", () -> uploads.toString());
+    }
+
+    @LocalServerPort int port;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate db;
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void workflowUsesOnePackageAcrossAllFiltersAndPreservesReviewHistory() throws Exception {
+        var admin = login(ADMIN);
+        var owner = registerAndLogin("INSTITUTION");
+        var other = registerAndLogin("INSTITUTION");
+        var keyword = "阶段二" + ThreadLocalRandom.current().nextInt(1000000);
+        var profile = Map.of("name", keyword, "description", "宠物托管", "cityCode", "310100",
+                "address", "示例路 4 号", "longitude", 121.473701, "latitude", 31.230416, "timeZone", "Asia/Shanghai",
+                "contactName", "联系人", "contactPhone", "19900009002", "openingHours", Map.of("MON", "09:00-18:00"));
+        byte[] pdf = "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
+        upload(owner, "INSTITUTION_DOCUMENT", "file.pdf", "application/pdf", new byte[]{1, 2, 3}, 415);
+        var file = upload(owner, "INSTITUTION_DOCUMENT", "file.pdf", "application/pdf", pdf, 201).path("id").asString();
+        assertThat(raw("GET", "/media/" + file, null, null, null).statusCode()).isEqualTo(401);
+        assertThat(raw("GET", "/media/" + file, admin, null, null).statusCode()).isEqualTo(404);
+        var payload = Map.of("profile", profile, "documents", List.of(Map.of("documentType", "LICENSE", "fileId", file)));
+        send("POST", "/institution/review-submissions", other, payload, 404);
+        var first = send("POST", "/institution/review-submissions", owner, payload, 201);
+        String institutionId = first.path("institutionId").asString();
+        String firstId = first.path("id").asString();
+        assertThat(send("GET", "/admin/institutions/reviews", admin, null, 200).path("total").asLong()).isPositive();
+        assertThat(raw("GET", "/media/" + file, admin, null, null).body()).contains("%PDF-1.4");
+        assertThat(raw("GET", "/media/" + file, other, null, null).statusCode()).isEqualTo(404);
+        send("GET", "/institutions/" + institutionId, null, null, 404);
+        send("POST", "/institution/review-submissions", owner, payload, 409);
+
+        String cats = createPackage(owner, "CAT", 60);
+        String catsSecond = createPackage(owner, "CAT", 70);
+        assertThat(send("GET", "/institution/services", owner, null, 200).path("total").asInt()).isEqualTo(2);
+        String dogs = createPackage(owner, "DOG", 80);
+        send("PATCH", "/institution/services/" + cats + "/status", owner, Map.of("status", "ACTIVE"), 409);
+        decide(admin, firstId, "REJECTED");
+        var second = send("POST", "/institution/review-submissions", owner, payload, 201);
+        var secondId = second.path("id").asString();
+        db.update("UPDATE institution_review SET submitted_at='2005-01-01 00:00:00' WHERE id=?", secondId);
+        var dashboard = send("GET", "/admin/dashboard/overview", admin, null, 200);
+        assertThat(dashboard.path("overview").path("pendingInstitutions").asLong()).isEqualTo(
+                send("GET", "/admin/institutions/reviews", admin, null, 200).path("total").asLong());
+        var preview = dashboard.path("todos").path("institutionReviews").get(0);
+        assertThat(preview.path("id").asString()).isEqualTo(secondId);
+        assertThat(preview.path("label").asString()).isEqualTo(keyword);
+        assertThat(preview.path("queuedAt").asString()).isEqualTo("2005-01-01T00:00:00Z");
+        assertThat(preview.has("profileSnapshot")).isFalse();
+        assertThat(second.path("submissionNo").asInt()).isEqualTo(2);
+        send("PATCH", "/admin/institutions/reviews/" + firstId, admin, Map.of("decision", "APPROVED", "note", "重复"), 409);
+        decide(admin, secondId, "APPROVED");
+        assertThat(send("GET", "/institution/review-submissions", owner, null, 200).path("total").asLong()).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM institution_document WHERE file_id = ?", Integer.class, file)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE resource_id IN (?, ?) AND resource_type = 'INSTITUTION_REVIEW'",
+                Integer.class, firstId, secondId)).isGreaterThanOrEqualTo(4);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM admin_audit_log WHERE resource_type = 'INSTITUTION_REVIEW' AND resource_id IN (?, ?)",
+                Integer.class, firstId, secondId)).isEqualTo(2);
+
+        var image = upload(owner, "INSTITUTION_ENVIRONMENT", "photo.png", "image/png", Base64.getDecoder().decode(PNG), 201);
+        String imageId = image.path("id").asString();
+        String imageUrl = "/institutions/" + institutionId + "/media/" + imageId;
+        assertThat(raw("GET", imageUrl, null, null, null).statusCode()).isEqualTo(404);
+        send("PUT", "/institution/profile/environment-media", owner, Map.of("fileIds", List.of(imageId)), 200);
+        assertThat(raw("GET", imageUrl, null, null, null).statusCode()).isEqualTo(200);
+        assertThat(raw("GET", "/institutions/" + institutionId + "/media/" + file, null, null, null).statusCode()).isEqualTo(404);
+        var detail = send("GET", "/institutions/" + institutionId, null, null, 200);
+        assertThat(detail.path("contactPhone").isMissingNode()).isTrue();
+        try (var files = Files.list(uploads)) {
+            assertThat(files.count()).isGreaterThanOrEqualTo(2);
+        }
+
+        for (String id : List.of(cats, catsSecond, dogs)) {
+            send("PATCH", "/institution/services/" + id + "/status", owner, Map.of("status", "ACTIVE"), 200);
+        }
+        LocalDate start = LocalDate.now().plusDays(10);
+        LocalDate next = start.plusDays(1);
+        LocalDate end = start.plusDays(2);
+        setDays(owner, cats, start, next, null, 200);
+        setDays(owner, catsSecond, next, end, null, 200);
+        setDays(owner, dogs, start, end, 3, 200);
+        var dateQuery = "&checkIn=" + start + "&checkOut=" + end;
+        String search = "/institutions?cityCode=310100&petSpecies=CAT&minPrice=50&maxPrice=70" + dateQuery;
+        String publicSearch = search + "&keyword=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
+        assertThat(send("GET", publicSearch, null, null, 200).path("total").asLong()).isZero();
+        assertThat(send("GET", "/services/" + cats + "/availability?" + dateQuery.substring(1),
+                null, null, 200).path("bookable").asBoolean()).isFalse();
+
+        setDays(owner, cats, next, end, 1, 200);
+        db.update("UPDATE service_capacity_day SET reserved = 1 WHERE service_id = ? AND stay_date = ?", cats, next);
+        assertThat(send("GET", publicSearch, null, null, 200).path("total").asLong()).isZero();
+        setDays(owner, cats, start, end, 0, 409);
+        assertThat(db.queryForObject("SELECT capacity FROM service_capacity_day WHERE service_id = ? AND stay_date = ?",
+                Integer.class, cats, start)).isEqualTo(2);
+        setDays(owner, cats, next, end, 2, 200);
+        var result = send("GET", publicSearch + "&longitude=121.473701&latitude=31.230416&radiusKm=1&sort=DISTANCE",
+                null, null, 200);
+        assertThat(result.path("total").asLong()).isEqualTo(1);
+        assertThat(result.path("items").get(0).path("id").asString()).isEqualTo(institutionId);
+        var availability = send("GET", "/services/" + cats + "/availability?" + dateQuery.substring(1), null, null, 200);
+        assertThat(availability.path("bookable").asBoolean()).isTrue();
+        assertThat(availability.path("available").asInt()).isEqualTo(1);
+        assertThat(availability.path("days").size()).isEqualTo(2);
+        assertThat(send("GET", publicSearch + "&sort=PRICE", null, null, 200)
+                .path("items").get(0).path("minNightlyPrice").asString()).isEqualTo("60.00");
+        send("PUT", "/institution/services/" + cats, owner,
+                Map.of("name", "调整后", "petSpecies", "CAT", "nightlyPrice", 100, "defaultCapacity", 5, "description", "示例服务"), 200);
+        setDays(owner, cats, start, end.plusDays(1), null, 200);
+        var privateDays = send("GET", "/institution/services/" + cats + "/capacity-days?checkIn=" + start
+                + "&checkOut=" + end.plusDays(1), owner, null, 200);
+        assertThat(privateDays.get(0).path("capacity").asInt()).isEqualTo(2);
+        assertThat(privateDays.get(2).path("capacity").asInt()).isEqualTo(5);
+        assertThat(send("GET", publicSearch, null, null, 200).path("total").asLong()).isZero();
+        send("PATCH", "/institution/services/" + cats + "/status", owner, Map.of("status", "INACTIVE"), 200);
+        send("GET", "/services/" + cats, null, null, 404);
+        send("PATCH", "/institution/services/" + cats + "/status", owner, Map.of("status", "ACTIVE"), 200);
+
+        long ownerId = db.queryForObject("SELECT owner_account_id FROM institution WHERE id = ?", Long.class, institutionId);
+        send("PATCH", "/admin/accounts/" + ownerId + "/status", admin, Map.of("status", "DISABLED", "reason", "验证"), 200);
+        send("GET", "/institutions/" + institutionId, null, null, 404);
+        send("GET", "/services/" + cats, null, null, 404);
+        assertThat(raw("GET", imageUrl, null, null, null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void customersOnlyManageTheirOwnProfileAndPets() throws Exception {
+        String owner = registerAndLogin("CUSTOMER");
+        String other = registerAndLogin("CUSTOMER");
+        var avatar = upload(owner, "AVATAR", "avatar.png", "image/png", Base64.getDecoder().decode(PNG), 201);
+        var update = Map.of("nickname", "寄养用户", "email", "test@example.com", "avatarFileId", avatar.path("id").asString(),
+                "contactPreference", "EMAIL");
+        send("PUT", "/me/profile", other, update, 404);
+        assertThat(send("PUT", "/me/profile", owner, update, 200).path("nickname").asString()).isEqualTo("寄养用户");
+        assertThat(send("GET", "/me/profile", owner, null, 200).path("contactPreference").asString()).isEqualTo("EMAIL");
+
+        var pet = Map.of("name", "猫咪", "species", "CAT", "weightKg", 3.5, "birthDate", "2020-01-01");
+        String id = send("POST", "/pets", owner, pet, 201).path("id").asString();
+        send("GET", "/pets/" + id, other, null, 404);
+        send("PUT", "/pets/" + id, owner, Map.of("name", "猫咪二", "species", "CAT"), 200);
+        assertThat(send("GET", "/pets", owner, null, 200).path("total").asInt()).isEqualTo(1);
+        send("DELETE", "/pets/" + id, owner, null, 200);
+        assertThat(send("GET", "/pets", owner, null, 200).path("total").asInt()).isZero();
+        assertThat(send("GET", "/pets?includeArchived=true", owner, null, 200).path("total").asInt()).isEqualTo(1);
+        send("PUT", "/pets/" + id, owner, pet, 409);
+    }
+
+    private void decide(String admin, String id, String decision) throws Exception {
+        send("PATCH", "/admin/institutions/reviews/" + id, admin, Map.of("decision", decision, "note", "验收意见"), 200);
+    }
+
+    private String createPackage(String token, String species, int price) throws Exception {
+        return send("POST", "/institution/services", token, Map.of("name", "服务", "petSpecies", species,
+                "nightlyPrice", price, "defaultCapacity", 2, "description", "示例服务"), 201).path("id").asString();
+    }
+
+    private void setDays(String token, String id, LocalDate start, LocalDate end, Integer limit, int expected) throws Exception {
+        var body = json.createObjectNode().put("checkIn", start.toString()).put("checkOut", end.toString());
+        if (limit != null) {
+            body.put("capacity", limit);
+        }
+        send("PUT", "/institution/services/" + id + "/capacity-days", token, body, expected);
+    }
+
+    private String registerAndLogin(String role) throws Exception {
+        String phone = phone();
+        send("POST", "/auth/register", null, Map.of("phone", phone, "password", PASSWORD, "role", role), 201);
+        return login(phone);
+    }
+
+    private String login(String phone) throws Exception {
+        return send("POST", "/auth/login", null, Map.of("phone", phone, "password", PASSWORD), 200).path("accessToken").asString();
+    }
+
+    private JsonNode upload(String token, String purpose, String filename, String mime, byte[] bytes, int expected) throws Exception {
+        String boundary = "stage2-boundary";
+        String prefix = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\n" + purpose
+                + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
+                + "\"\r\nContent-Type: " + mime + "\r\n\r\n";
+        byte[] ending = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        var body = HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix.getBytes(StandardCharsets.UTF_8), bytes, ending));
+        var result = raw("POST", "/media", token, "multipart/form-data; boundary=" + boundary, body);
+        assertThat(result.statusCode()).as("upload %s: %s", purpose, result.body()).isEqualTo(expected);
+        return json.readTree(result.body()).path("data");
+    }
+
+    private JsonNode send(String verb, String path, String token, Object body, int expected) throws Exception {
+        var result = raw(verb, path, token, body == null ? null : "application/json",
+                body == null ? null : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        assertThat(result.statusCode()).as("%s %s: %s", verb, path, result.body()).isEqualTo(expected);
+        return json.readTree(result.body()).path("data");
+    }
+
+    private HttpResponse<String> raw(String verb, String path, String token, String type,
+                                     HttpRequest.BodyPublisher body) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1" + path));
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        if (type != null) {
+            request.header("Content-Type", type);
+        }
+        return http.send(request.method(verb, body == null ? HttpRequest.BodyPublishers.noBody() : body).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String phone() {
+        return "199" + ThreadLocalRandom.current().nextInt(10_000_000, 100_000_000);
+    }
+}

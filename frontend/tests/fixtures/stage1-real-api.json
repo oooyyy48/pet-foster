@@ -1,0 +1,90 @@
+{
+  "me": {
+    "code": "OK",
+    "message": "成功",
+    "data": {
+      "id": "1001",
+      "phone": "13900000000",
+      "role": "CUSTOMER",
+      "nickname": "测试宠物主人",
+      "email": null
+    }
+  },
+  "publicPage": {
+    "code": "OK",
+    "message": "成功",
+    "data": {
+      "items": [],
+      "total": 1,
+      "page": 100000,
+      "pageSize": 100
+    }
+  },
+  "invalidPage": {
+    "code": "INVALID_REQUEST",
+    "message": "请求参数无效",
+    "data": null
+  },
+  "businessError": {
+    "code": "PHONE_ALREADY_REGISTERED",
+    "message": "手机号已注册",
+    "data": null
+  },
+  "staleToken": {
+    "code": "UNAUTHENTICATED",
+    "message": "请登录后重试",
+    "data": null
+  },
+  "privateMedia": {
+    "contentType": "image/png",
+    "bytes": 68,
+    "tracked": true
+  },
+  "privateMediaDenied": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "资源不存在",
+    "tracked": true
+  },
+  "scalarId": {
+    "request": {
+      "avatarFileId": "1002"
+    },
+    "response": {
+      "code": "OK",
+      "avatarFileId": "1002"
+    }
+  },
+  "arrayIds": {
+    "request": {
+      "fileIds": [
+        "1003"
+      ]
+    },
+    "response": {
+      "code": "OK",
+      "environmentImages": [
+        "/api/v1/institutions/1004/media/1003"
+      ]
+    }
+  },
+  "decimal": {
+    "request": {
+      "amount": "10.20"
+    },
+    "response": {
+      "code": "OK",
+      "amount": "10.20"
+    }
+  },
+  "offsetDateTime": {
+    "request": {
+      "actualCheckoutAt": "2026-12-01T09:30:00+08:00"
+    },
+    "response": {
+      "code": "NOT_FOUND",
+      "message": "资源不存在",
+      "data": null
+    }
+  }
+}

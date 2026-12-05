@@ -1,0 +1,73 @@
+spring:
+  application:
+    name: pet-foster
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/pet_foster}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      connection-init-sql: "SET SESSION time_zone = '+00:00'"
+  jackson:
+    time-zone: UTC
+  mvc:
+    problemdetails:
+      enabled: false
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_HTTP_MAX_FILE_SIZE:64MB}
+      max-request-size: ${UPLOAD_HTTP_MAX_REQUEST_SIZE:65MB}
+  sql:
+    init:
+      mode: never
+  flyway:
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    baseline-version: "1"
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+
+logging:
+  pattern:
+    level: "%5p [requestId=%X{requestId}]"
+
+foster:
+  jwt:
+    secret: ${JWT_SECRET:}
+    ttl: ${JWT_TTL:PT1H}
+    
+  cors:
+    origins: ${CORS_ALLOWED_ORIGINS:}
+  bootstrap:
+    admin-phone: ${BOOTSTRAP_ADMIN_PHONE:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    grant-assistant-message-read: ${BOOTSTRAP_ADMIN_ASSISTANT_READ:false}
+    site-owner: ${BOOTSTRAP_SITE_OWNER:false}
+  assistant:
+    faq-mode: ${ASSISTANT_FAQ_MODE:RULE_ONLY}
+    base-url: ${DEEPSEEK_BASE_URL:}
+    model: ${DEEPSEEK_MODEL:}
+    api-key: ${DEEPSEEK_API_KEY:}
+    model-timeout: ${ASSISTANT_MODEL_TIMEOUT:PT8S}
+    checkpoint-create-tables: ${ASSISTANT_CHECKPOINT_CREATE_TABLES:true}
+    maintenance-enabled: ${ASSISTANT_MAINTENANCE_ENABLED:true}
+    maintenance-delay: ${ASSISTANT_MAINTENANCE_DELAY:PT30S}
+    checkpoint-retention: ${ASSISTANT_CHECKPOINT_RETENTION:P7D}
+  booking:
+    timeout-job-enabled: ${ORDER_TIMEOUT_JOB_ENABLED:true}
+    timeout-scan-delay: ${ORDER_TIMEOUT_SCAN_DELAY:PT30S}
+  notification:
+    delivery-enabled: ${NOTIFICATION_DELIVERY_ENABLED:true}
+    delivery-delay: ${NOTIFICATION_DELIVERY_DELAY:PT5S}
+  media:
+    cleanup-enabled: ${MEDIA_CLEANUP_ENABLED:true}
+    cleanup-delay: ${MEDIA_CLEANUP_DELAY:PT10M}
+    unbound-ttl: ${MEDIA_UNBOUND_TTL:PT24H}
+  demo-topup-enabled: ${DEMO_TOPUP_ENABLED:true}
+  upload-root: ${UPLOAD_ROOT:./uploads}
+  platform-time-zone: ${PLATFORM_TIME_ZONE:Asia/Shanghai}

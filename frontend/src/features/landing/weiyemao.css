@@ -1,0 +1,162 @@
+.cat-showcase {
+  --cat-ink: #37432b;
+  --cat-page: #f3eedf;
+  --cat-rule: #bdb29c;
+  --cat-grain: url("@/shared/assets/landing/weiyemao/paper.png");
+  padding-block: clamp(2.2rem, 5vw, 4.4rem);
+}
+.cat-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  overflow: clip;
+  min-height: clamp(19rem, 44vw, 35rem);
+  border-radius: var(--radius);
+  background: #b49570;
+}
+.cat-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+}
+.cat-cover::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  background: linear-gradient(10deg, rgb(44 32 22 / .83), transparent 54%);
+}
+.cat-cover h2 {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  margin: 0 0 clamp(2.25rem, 7vw, 5rem) clamp(1.35rem, 5vw, 4rem);
+  color: #fff9eb;
+  font-size: clamp(3.25rem, 8vw, 6rem);
+  line-height: 1;
+}
+.cat-brand {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.35rem clamp(2rem, 6vw, 5rem);
+  padding-block: clamp(1.8rem, 4vw, 3.75rem);
+}
+.cat-brand h3 { margin: 0; color: var(--cat-ink); font-size: 1.2rem; }
+.cat-brand p { margin-top: .45rem; }
+
+.cat-walk {
+  position: relative;
+  isolation: isolate;
+  background: var(--cat-grain), var(--cat-page);
+  border: 1px solid var(--cat-rule);
+  border-radius: var(--radius);
+}
+.cat-walk-header {
+  padding: clamp(1.75rem, 5vw, 4rem) 1rem 0;
+  text-align: center;
+}
+.cat-walk-header h3 {
+  margin: 0;
+  color: var(--cat-ink);
+  font-size: clamp(1.55rem, 3.8vw, 3.15rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.cat-walk-scroll {
+  position: relative;
+}
+.cat-walk-scenes {
+  position: relative;
+  list-style: none;
+  padding: 0 clamp(1.2rem, 4vw, 3.25rem);
+  margin: 0;
+}
+.cat-walk-scenes > li {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  min-height: max(28rem, 69svh);
+}
+.cat-walk-scenes li:nth-child(even) figure { grid-column: 2; justify-self: end; }
+.cat-walk-scenes figure { width: min(92%, 29rem); min-width: 0; margin: 0; }
+.cat-walk-scenes figure > img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: #e8decc;
+  transform-origin: 50% 90%;
+}
+.cat-walk-scenes h4 {
+  margin: .85rem 0 .3rem;
+  color: var(--cat-ink);
+  font-size: clamp(1.15rem, 2.4vw, 1.7rem);
+}
+.cat-walk-scenes figcaption p { margin: 0; }
+.cat-walk-route {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.cat-walk-grass,
+.cat-walk-stone,
+.cat-walk-kitten { position: absolute; }
+.cat-walk-grass {
+  top: 79%;
+  left: 39%;
+  width: clamp(2.5rem, 6vw, 4.5rem);
+  opacity: .65;
+}
+.cat-walk-stone {
+  width: clamp(5rem, 12vw, 9rem);
+  opacity: .72;
+  transform: translate(-50%, -9%);
+  transition: opacity .24s ease;
+}
+.cat-walk-stone.cat-perch-visible { opacity: 1; }
+.cat-walk-kitten {
+  left: var(--first-x);
+  top: var(--first-y);
+}
+.cat-walk-pose {
+  width: clamp(5.5rem, 9.3vw, 8.5rem);
+  transform-origin: 0 0;
+}
+.cat-walk-kitten img {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  visibility: hidden;
+  transform: translate(-50%, -78.846%);
+}
+.cat-walk-kitten img.cat-pose-visible { visibility: visible; }
+
+@media (max-width: 759px) {
+  .cat-brand { grid-template-columns: 1fr; }
+  .cat-walk-scenes { padding-inline: 1rem; }
+  .cat-walk-scenes > li {
+    display: flex;
+    align-items: end;
+    min-height: max(24rem, 70svh);
+    padding-bottom: clamp(1rem, 6svh, 3rem);
+  }
+  .cat-walk-scenes > li:nth-child(even) { justify-content: end; }
+  .cat-walk-scenes figure {
+    position: relative;
+    width: min(88%, 30rem);
+    background: var(--cat-grain), var(--cat-page);
+  }
+  .cat-walk-scenes figure > img {
+    max-height: max(9rem, 32svh);
+    object-fit: cover;
+  }
+  .cat-walk-route { inset-block-start: -5.5rem; inset-block-end: 5.5rem; z-index: 0; }
+  .cat-walk-pose { width: 5.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-walk-stone { transition: none; }
+}

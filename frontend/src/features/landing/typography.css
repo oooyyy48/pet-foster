@@ -1,0 +1,62 @@
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("/fonts/noto-serif-sc.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 750;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("/fonts/noto-sans-sc.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 750;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Landing DM Sans";
+  src: url("/fonts/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 750;
+  font-display: swap;
+}
+
+:where(.landing-page, .landing-intro, .site-header-over-hero, .site-footer-home) {
+  --font-editorial: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-reading: "Landing DM Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-brand-latin: "Fraunces", Georgia, serif;
+  font-family: var(--font-reading);
+}
+
+.landing-page { line-height: 1.75; }
+
+.landing-page :is(h1, .home-section h2, .cat-walk-header h3),
+.landing-intro .intro-brand {
+  font-family: var(--font-editorial);
+  font-weight: 700;
+}
+
+.landing-page .home-section h2:where(:not(#weiyemao-heading, .join-heading)) {
+  font-size: clamp(1.55rem, 3.3vw, 2.5rem);
+  line-height: 1.25;
+}
+
+.landing-page .doginn-room h3 {
+  font-family: var(--font-brand-latin);
+  font-optical-sizing: auto;
+  font-weight: 600;
+}
+
+.landing-page :is(.story-copy, .flow-track, .assistant-intro, .doginn-story, .cat-brand, .cat-walk-scenes) p {
+  max-inline-size: 36em;
+  text-wrap: pretty;
+}

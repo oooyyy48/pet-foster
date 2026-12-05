@@ -1,0 +1,18 @@
+.assistant-actions { margin-block: .85rem; }
+.assistant-field { max-width: 42rem; }
+.assistant-history { display: grid; gap: 1rem; }
+.assistant-history-row { display: flex; align-items: flex-start; gap: .55rem; min-width: 0; }
+.assistant-history-row > div { max-width: min(65ch, 88%); min-width: 0; }
+.assistant-history-user { justify-content: flex-end; }
+.assistant-history-user .assistant-message-meta { justify-content: flex-end; }
+.assistant-history-row img { flex: 0 0 36px; border-radius: 50%; object-fit: cover; }
+.assistant-message-meta { display: flex; flex-wrap: wrap; gap: .15rem .6rem; margin: 0 0 .25rem; font-size: .88rem; }
+.assistant-message-meta time { color: var(--muted); }
+.assistant-history-bubble { width: fit-content; max-width: min(65ch, 100%); margin: 0; padding: .6rem .85rem; border-radius: 8px; background: var(--tint); }
+.assistant-history-user .assistant-history-bubble { margin-inline-start: auto; background: var(--accent-soft); }
+.assistant-history-bubble { overflow-wrap: anywhere; }
+.assistant-answer-tools { display: grid; justify-items: start; gap: .35rem; margin-block-start: .45rem; }
+.assistant-answer-tools [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.assistant-secondary { font-size: .875rem; color: var(--muted); }
+.assistant-order-options { display: grid; gap: .5rem; margin-block: .75rem; }
+.assistant-order-option { display: grid; gap: .2rem; width: 100%; justify-items: start; text-align: start; overflow-wrap: anywhere; }

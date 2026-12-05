@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>宠物加载动画</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background-color: #e5f1f6;
+      background-image:
+        radial-gradient(ellipse at 53% 48%, #f9f5e5 4%, #f8f6e9aa 32%, transparent 68%),
+        radial-gradient(ellipse at 10% 0%, #d9edf7 0%, transparent 62%),
+        radial-gradient(ellipse at 90% 100%, #d9eef5 0%, transparent 66%);
+    }
+
+    .pet-loader {
+      --size: min(84vmin, 26rem);
+      /* Adjust these two values to change the pace and travel. */
+      --beat: 235ms;
+      --jump: calc(var(--size) * 0.10);
+      --cycle: calc(8 * var(--beat));
+      --radius-x: 30%;
+      --radius-y: 33%;
+      --letter-color: #327481;
+      --serif: Georgia, "Times New Roman", serif;
+      position: relative;
+      display: grid;
+      place-items: center;
+      inline-size: var(--size);
+      aspect-ratio: 1;
+    }
+
+    .pet-loader__label {
+      position: absolute;
+      color: #a04c60;
+      font: 700 calc(var(--size) * 0.078) / 1 var(--serif);
+    }
+
+    .pet-loader__slot,
+    .pet-loader__animal {
+      position: absolute;
+      translate: -50% -50%;
+    }
+
+    .pet-loader__slot {
+      inset-inline-start: calc(50% + sin(var(--angle)) * var(--radius-x));
+      inset-block-start: calc(50% - cos(var(--angle)) * var(--radius-y));
+      rotate: var(--angle);
+      color: var(--letter-color);
+      font: 700 calc(var(--size) * 0.086) / 1 var(--serif);
+    }
+
+    .pet-loader__letter {
+      display: block;
+      animation: pet-loader-hop var(--cycle) linear infinite;
+      animation-delay: calc(var(--index) * var(--beat));
+    }
+
+    @keyframes pet-loader-hop {
+      0% {
+        transform: translateY(0);
+        animation-timing-function: cubic-bezier(0.2, 0.72, 0.38, 1);
+      }
+      5% {
+        transform: translateY(calc(-1 * var(--jump))) rotate(4deg) scale(1.05);
+        animation-timing-function: cubic-bezier(0.62, 0, 0.82, 0.55);
+      }
+      12%, 100% {
+        transform: translateY(0);
+      }
+    }
+
+    .pet-loader__animal {
+      inset-inline-start: 50%;
+      inline-size: 23%;
+      block-size: auto;
+    }
+
+    .pet-loader__cat {
+      inset-block-start: 15%;
+    }
+
+    .pet-loader__dog {
+      inset-block-start: 85%;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pet-loader__letter {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="pet-loader" role="status" aria-label="正在加载">
+      <div aria-hidden="true">
+        <img class="pet-loader__animal pet-loader__cat" src="img/standing-cat-256-transparent.png" width="256" height="256" alt="">
+        <span class="pet-loader__slot" style="--angle: 36deg; --index: 0"><span class="pet-loader__letter">N</span></span>
+        <span class="pet-loader__slot" style="--angle: 72deg; --index: 1"><span class="pet-loader__letter">O</span></span>
+        <span class="pet-loader__slot" style="--angle: 108deg; --index: 2"><span class="pet-loader__letter">R</span></span>
+        <span class="pet-loader__slot" style="--angle: 144deg; --index: 3"><span class="pet-loader__letter">A</span></span>
+        <img class="pet-loader__animal pet-loader__dog" src="img/standing-dog-256-transparent.png" width="256" height="256" alt="">
+        <span class="pet-loader__slot" style="--angle: 216deg; --index: 4"><span class="pet-loader__letter">N</span></span>
+        <span class="pet-loader__slot" style="--angle: 252deg; --index: 5"><span class="pet-loader__letter">O</span></span>
+        <span class="pet-loader__slot" style="--angle: 288deg; --index: 6"><span class="pet-loader__letter">R</span></span>
+        <span class="pet-loader__slot" style="--angle: 324deg; --index: 7"><span class="pet-loader__letter">A</span></span>
+      </div>
+      <span class="pet-loader__label" aria-hidden="true">loading</span>
+    </div>
+  </main>
+</body>
+</html>

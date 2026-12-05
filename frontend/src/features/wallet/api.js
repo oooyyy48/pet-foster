@@ -1,0 +1,16 @@
+import { http } from '@/shared/api/http'
+
+export const getBalance = (signal) => http.get('/wallet', { signal })
+export const getLedger = (params, signal) => http.get('/wallet/ledger', { params, signal })
+export const getTopupInstitutions = (signal) => http.get('/wallet/institutions', { signal })
+export const getInstitutionBalance = (signal) => http.get('/institution/wallet', { signal })
+export const getInstitutionLedger = (params, signal) => http.get('/institution/wallet/ledger', { params, signal })
+export const submitWithdrawal = (data, signal) => http.post('/institution/wallet/withdrawals', data, { signal })
+export const getFinanceInstitutions = (signal) => http.get('/admin/finance/institutions', { signal })
+export const getPlatformLedger = (params, signal) => http.get('/admin/finance/ledger', { params, signal })
+export const getPlatformRevenue = (params, signal) => http.get('/admin/finance/revenue', { params, signal })
+export const getWithdrawalQueue = (params, signal) => http.get('/admin/finance/withdrawals', { params, signal })
+export const reviewWithdrawal = (id, data, signal) => http.patch('/admin/finance/withdrawals/' + id, data, { signal })
+export const getCommissionRule = (signal) => http.get('/admin/finance/commission-rule', { signal })
+export const publishCommissionRule = (data, signal) => http.put('/admin/finance/commission-rule', data, { signal })
+export const topUp = (data, signal) => http.post('/wallet/demo-topups', data, { signal })

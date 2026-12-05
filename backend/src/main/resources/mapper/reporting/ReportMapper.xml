@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pawneighbors.foster.reporting.mapper.ReportMapper">
+    <sql id="completedState">o.status = 'COMPLETED'</sql>
+    <select id="daily" resultType="com.pawneighbors.foster.reporting.mapper.ReportMapper$DayRow">
+        WITH days AS (
+            <foreach collection="days" item="day" separator="UNION ALL">
+                SELECT CAST(#{day.date} AS DATE) AS report_date,
+                       CAST(#{day.startUtc} AS DATETIME) AS start_utc,
+                       CAST(#{day.endUtc} AS DATETIME) AS end_utc
+            </foreach>
+        ),
+        created AS (
+            SELECT d.report_date, COUNT(*) AS total
+            FROM days d JOIN foster_order o ON o.created_at &gt;= d.start_utc AND o.created_at &lt; d.end_utc
+            <where><if test="institution != null">o.institution_id = #{institution}</if></where>
+            GROUP BY d.report_date
+        ),
+        completed AS (
+            SELECT d.report_date, COUNT(*) AS total
+            FROM days d JOIN foster_order o ON o.checked_out_at &gt;= d.start_utc AND o.checked_out_at &lt; d.end_utc
+            WHERE <include refid="completedState"/>
+            <if test="institution != null">AND o.institution_id = #{institution}</if>
+            GROUP BY d.report_date
+        ),
+        money AS (
+            SELECT d.report_date,
+                   COUNT(CASE WHEN l.business_type = 'ORDER_PAYMENT' THEN 1 END) AS payments,
+                   COUNT(CASE WHEN l.business_type = 'ORDER_REFUND' THEN 1 END) AS refunds,
+                   SUM(CASE WHEN l.business_type = 'ORDER_PAYMENT' THEN l.amount ELSE 0 END) AS paid_amount,
+                   SUM(CASE WHEN l.business_type = 'ORDER_REFUND' THEN l.amount ELSE 0 END) AS refunded_amount,
+                   SUM(CASE WHEN l.business_type = 'DEMO_TOPUP' THEN l.amount ELSE 0 END) AS topup_amount
+            FROM days d JOIN wallet_ledger l ON l.created_at &gt;= d.start_utc AND l.created_at &lt; d.end_utc
+            <if test="institution != null">
+                JOIN foster_order o ON o.id = l.order_id AND o.institution_id = #{institution}
+            </if>
+            GROUP BY d.report_date
+        )
+        SELECT d.report_date AS date, COALESCE(c.total, 0) AS created_orders,
+               COALESCE(f.total, 0) AS completed_orders, COALESCE(m.payments, 0) AS payments,
+               COALESCE(m.refunds, 0) AS refunds, COALESCE(m.paid_amount, 0) AS paid_amount,
+               COALESCE(m.refunded_amount, 0) AS refunded_amount, COALESCE(m.topup_amount, 0) AS topup_amount
+        FROM days d LEFT JOIN created c ON c.report_date = d.report_date
+                    LEFT JOIN completed f ON f.report_date = d.report_date
+                    LEFT JOIN money m ON m.report_date = d.report_date
+        ORDER BY d.report_date
+    </select>
+
+    <select id="events" resultType="com.pawneighbors.foster.reporting.mapper.ReportMapper$EventRow">
+        <choose>
+            <when test="metric.name() == 'CREATED'">
+                SELECT o.id, o.id AS order_id, o.order_no, o.service_name_snapshot AS service_name,
+                       o.created_at AS occurred_at, NULL AS amount
+                FROM foster_order o
+                WHERE o.created_at &gt;= #{window.startUtc} AND o.created_at &lt; #{window.endUtc}
+            </when>
+            <when test="metric.name() == 'COMPLETED'">
+                SELECT o.id, o.id AS order_id, o.order_no, o.service_name_snapshot AS service_name,
+                       o.checked_out_at AS occurred_at, NULL AS amount
+                FROM foster_order o
+                WHERE <include refid="completedState"/>
+                  AND o.checked_out_at &gt;= #{window.startUtc} AND o.checked_out_at &lt; #{window.endUtc}
+            </when>
+            <otherwise>
+                SELECT l.id, o.id AS order_id, o.order_no, o.service_name_snapshot AS service_name,
+                       l.created_at AS occurred_at, l.amount
+                FROM wallet_ledger l JOIN foster_order o ON o.id = l.order_id
+                WHERE l.created_at &gt;= #{window.startUtc} AND l.created_at &lt; #{window.endUtc}
+                <choose>
+                    <when test="metric.name() == 'PAYMENT'">AND l.business_type = 'ORDER_PAYMENT'</when>
+                    <otherwise>AND l.business_type = 'ORDER_REFUND'</otherwise>
+                </choose>
+            </otherwise>
+        </choose>
+        <if test="institution != null">AND o.institution_id = #{institution}</if>
+        ORDER BY occurred_at DESC, id DESC
+    </select>
+</mapper>
