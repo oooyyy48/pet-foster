@@ -3,6 +3,8 @@
 param(
     [string]$Revision = 'HEAD',
     [string]$NpmCache,
+    [string[]]$BrowserFilter = @(),
+    [switch]$SkipBackendRegression,
     [switch]$Offline
 )
 
@@ -126,6 +128,7 @@ try {
     $env:FOSTER_TEST_DB_URL = "jdbc:mysql://127.0.0.1:$dbPort/pet_foster_tests"
     $env:FOSTER_TEST_DB_USER = 'root'
     $mavenArgs = @("-Dmaven.repo.local=$env:USERPROFILE/.m2/repository", '-Passistant-compat', 'clean', 'verify')
+    if ($SkipBackendRegression) { $mavenArgs += '-DskipTests' }
     if ($Offline) { $mavenArgs = @('-o') + $mavenArgs }
     Invoke-Checked $mvn $mavenArgs
     $env:FOSTER_TEST_DB_URL = $null
@@ -188,8 +191,8 @@ try {
     $channel = if ($env:PW_CHANNEL) { $env:PW_CHANNEL } else { 'chrome' }
     $pw = @{ testDir = './tests/e2e'; use = @{ channel = $channel; baseURL = $ui; trace = 'off' } } | ConvertTo-Json -Compress
     Set-Content -LiteralPath $pwConfig -Value "module.exports = $pw;"
-    Invoke-Checked $node @('node_modules/@playwright/test/cli.js', 'test', '--config', $pwConfig,
-        '--workers=1', '--output', (Join-Path $scratch 'playwright'))
+    Invoke-Checked $node (@('node_modules/@playwright/test/cli.js', 'test', '--config', $pwConfig,
+        '--workers=1', '--output', (Join-Path $scratch 'playwright')) + $BrowserFilter)
 
     $customer = @{ phone = '13999007003'; password = ('Stage7-' + [guid]::NewGuid().ToString('N')); role = 'CUSTOMER' }
     $null = Invoke-Json $api '/auth/register' 'POST' $customer -Status 201
@@ -233,7 +236,8 @@ try {
 } finally { await browser.close() }
 '@ | & $node --input-type=module
     if ($LASTEXITCODE) { throw 'Production build browser smoke failed.' }
-    Write-Host "Stage 7 passed. Evidence: $scratch"
+    if ($SkipBackendRegression -or $BrowserFilter.Count) { Write-Host "Stage 7 targeted checks passed. Evidence: $scratch" }
+    else { Write-Host "Stage 7 passed. Evidence: $scratch" }
 } finally {
     Stop-LocalProcess $uiProcess
     Stop-LocalProcess $apiProcess

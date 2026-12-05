@@ -157,20 +157,18 @@ test('real API covers account roles, review states, payloads and revoked session
     }))
     expect(environment.data.environmentImages[0]).toContain('/media/' + imageId)
 
-    const blob = await institution.evaluate(async (id) => {
-      const { downloadMedia } = await import('/src/shared/media/download.js')
-      const result = await downloadMedia(id)
-      return { contentType: result.headers['content-type'], bytes: result.blob.size, tracked: !!result.requestId }
-    }, imageId)
+    const mediaRequest = institution.waitForResponse((response) =>
+      new URL(response.url()).pathname === `${api}/media/${imageId}` && response.request().method() === 'GET')
+    await institution.goto('/institution/profile')
+    const media = await mediaRequest
+    expect(media.status()).toBe(200)
+    const blob = { contentType: media.headers()['content-type'], bytes: (await media.body()).length,
+      tracked: !!media.headers()['x-request-id'] }
     expect(blob).toEqual({ contentType: 'image/png', bytes: pixel.length, tracked: true })
-    const fileError = await customer.evaluate(async (id) => {
-      const { downloadMedia } = await import('/src/shared/media/download.js')
-      try {
-        await downloadMedia(id)
-      } catch (error) {
-        return { status: error.status, code: error.code, message: error.message, tracked: !!error.requestId }
-      }
-    }, imageId)
+    const denied = await request.get(`${api}/media/${imageId}`, auth(customerToken))
+    const failure = await read(denied, 404, 'NOT_FOUND')
+    const fileError = { status: denied.status(), code: failure.code, message: failure.message,
+      tracked: !!denied.headers()['x-request-id'] }
     expect(fileError).toMatchObject({ status: 404, code: 'NOT_FOUND', tracked: true })
 
     const topup = await read(await request.post(api + '/wallet/demo-topups', {
