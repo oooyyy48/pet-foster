@@ -18,8 +18,8 @@ async function call(request, method, path, token, data, status = 200) {
   return (await response.json()).data
 }
 
-async function login(page, credentials) {
-  await page.goto('/login')
+async function login(page, credentials, role) {
+  await page.goto('/login?role=' + role)
   await page.getByLabel('手机号').fill(credentials.phone)
   await page.getByLabel('密码', { exact: true }).fill(credentials.password)
   await page.getByRole('button', { name: '登录', exact: true }).click()
@@ -100,7 +100,7 @@ test('operational reports, account state, version conflicts and overdue order ac
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext({ viewport: { width: 390, height: 844 } })])
   try {
     const [adminPage, ownerPage, customerPage] = await Promise.all(contexts.map((context) => context.newPage()))
-    await Promise.all([login(adminPage, admin), login(ownerPage, owner), login(customerPage, customer)])
+    await Promise.all([login(adminPage, admin, 'ADMIN'), login(ownerPage, owner, 'INSTITUTION'), login(customerPage, customer, 'CUSTOMER')])
     await expect(ownerPage.getByRole('heading', { name: /今日工作量/ })).toBeVisible()
     await expect(adminPage.getByRole('heading', { name: '平台概览' })).toBeVisible()
     await ownerPage.getByRole('button', { name: '寄养运营', exact: true }).click()

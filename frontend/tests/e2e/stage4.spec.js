@@ -15,8 +15,8 @@ async function call(request, method, path, token, data, status = 200) {
   expect(response.status(), method + ' ' + path).toBe(status)
   return (await response.json()).data
 }
-async function login(page, account) {
-  await page.goto('/login')
+async function login(page, account, role) {
+  await page.goto('/login?role=' + role)
   await page.getByLabel('手机号').fill(account.phone)
   await page.getByLabel('密码', { exact: true }).fill(account.password)
   await page.getByRole('button', { name: '登录', exact: true }).click()
@@ -65,7 +65,10 @@ test('fulfillment, private media, notifications, community and checked-in refund
   const contexts = await Promise.all([browser.newContext(), browser.newContext({ viewport: { width: 390, height: 844 } }), browser.newContext(), browser.newContext()])
   try {
     const [ownerPage, customerPage, adminPage, outsiderPage] = await Promise.all(contexts.map((context) => context.newPage()))
-    await Promise.all([login(ownerPage, owner), login(customerPage, customer), login(adminPage, admin), login(outsiderPage, outsider)])
+    await Promise.all([
+      login(ownerPage, owner, 'INSTITUTION'), login(customerPage, customer, 'CUSTOMER'),
+      login(adminPage, admin, 'ADMIN'), login(outsiderPage, outsider, 'CUSTOMER'),
+    ])
     await ownerPage.getByRole('link', { name: /^通知/ }).click()
     await expect(ownerPage.getByRole('heading', { name: '站内通知', exact: true })).toBeVisible()
     await adminPage.goto('/admin/notifications')

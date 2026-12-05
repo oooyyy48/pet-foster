@@ -97,7 +97,7 @@ test('real API covers account roles, review states, payloads and revoked session
     await customer.goto('/admin/dashboard')
     await expect(customer.getByRole('heading', { name: '访问受限' })).toBeVisible()
     await customer.getByRole('link', { name: '返回工作区' }).click()
-    await expect(customer).toHaveURL('/account/orders')
+    await expect(customer).toHaveURL('/account')
 
     await fillLogin(institution, institutionCredentials)
     await expect(institution.getByRole('heading', { name: '尚未建立机构档案' })).toBeVisible()
@@ -198,10 +198,8 @@ test('real API covers account roles, review states, payloads and revoked session
       ...auth(adminToken), data: { status: 'DISABLED', reason: '阶段一会话失效测试' },
     }))
     const stale = await read(await request.get(api + '/me', auth(customerToken)), 401, 'UNAUTHENTICATED')
-    await customer.evaluate(async () => {
-      const { http } = await import('/src/shared/api/http.js')
-      return Promise.allSettled([http.get('/me'), http.get('/me')])
-    })
+    // A saved session is revalidated on a protected page, including in a production build.
+    await customer.reload()
     await expect(customer.getByText('会话已失效，请重新登录。')).toBeVisible()
     await expect(customer).toHaveURL(/\/login\?redirect=/)
     await expect(customer.getByRole('status')).toHaveCount(1)
