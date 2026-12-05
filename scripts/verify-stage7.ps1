@@ -146,8 +146,12 @@ try {
     Invoke-Checked 'npm.cmd' @('run', 'build', '--', '--outDir', $dist)
 
     $env:DB_URL = "jdbc:mysql://127.0.0.1:$dbPort/pet_foster"
-    $env:DB_USERNAME = 'root'
-    $env:DB_PASSWORD = ''
+    $env:DB_USERNAME = 'stage7_app'
+    $env:DB_PASSWORD = 'Stage7-' + [guid]::NewGuid().ToString('N')
+    # Supply a real password to the prod profile; root is only for the isolated test harness.
+    "CREATE USER 'stage7_app'@'localhost' IDENTIFIED BY '$env:DB_PASSWORD'; GRANT ALL ON pet_foster.* TO 'stage7_app'@'localhost';" |
+        & $mysql @dbArgs
+    if ($LASTEXITCODE) { throw 'Could not provision the isolated application user.' }
     $env:UPLOAD_ROOT = $uploads
     $env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $env:BOOTSTRAP_ADMIN_PHONE = '13999007001'
