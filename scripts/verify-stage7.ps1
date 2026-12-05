@@ -86,8 +86,10 @@ $envNames = @(
     'API_PROXY_TARGET','VITE_API_BASE_URL','VITE_MAP_TILE_URL','E2E_REAL_API','E2E_STAGE6_REAL_API','E2E_STAGE3_TIMEOUT',
     'E2E_STAGE5_DB_PORT','E2E_ADMIN_PHONE','E2E_ADMIN_PASSWORD','E2E_STAGE6_ADMIN_PHONE','E2E_STAGE6_ADMIN_PASSWORD',
     'E2E_STAGE6_READER_PHONE','E2E_STAGE6_READER_PASSWORD','STAGE7_BASE_URL','STAGE7_CUSTOMER_PHONE','STAGE7_CUSTOMER_PASSWORD',
-    'PW_STAGE7_CHANNEL'
+    'PW_STAGE7_CHANNEL','JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'
 )
+$envNames = @($envNames + @(Get-ChildItem Env: | Where-Object Name -Match '^(SPRING_|FOSTER_|DEEPSEEK_)' |
+    Select-Object -ExpandProperty Name) | Select-Object -Unique)
 foreach ($name in $envNames) { $envBefore[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
 Push-Location $root
