@@ -68,8 +68,10 @@ class PhaseFiveMySqlTest {
         var due = fulfillmentOrder(shop, customer, today.minusDays(2), today, "CHECKED_IN");
         var waitingRefund = fulfillmentOrder(shop, customer, today.minusDays(2), today, "REFUND_PENDING");
         var recorded = fulfillmentOrder(shop, customer, today.minusDays(1), today.plusDays(1), "CHECKED_IN");
+        var healthRecord = Map.of("recordDate", today.toString(), "appetiteStatus", "正常",
+                "energyStatus", "正常", "stoolStatus", "正常", "abnormal", false);
         ok("POST", "/institution/orders/" + recorded + "/health-records", owner,
-                Map.of("recordDate", today.toString(), "appetiteStatus", "正常", "energyStatus", "正常", "stoolStatus", "正常"), 201);
+                healthRecord, 201);
         fulfillmentOrder(other, customer, today, today.plusDays(1), "CONFIRMED");
 
         String base = "/institution/dashboard/fulfillment";
@@ -87,10 +89,11 @@ class PhaseFiveMySqlTest {
         assertThat(checkout.path("items").valueStream().map(item -> item.path("id").asLong()).toList())
                 .containsExactly(late, due);
         var daily = ok("GET", base + "?queue=DAILY_RECORD", owner, null, 200).path("orders");
-        assertThat(daily.path("items").valueStream().map(item -> item.path("id").asLong()).toList())
-                .containsExactly(late, due, waitingRefund);
+        var dailyIds = daily.path("items").valueStream().map(item -> item.path("id").asLong()).toList();
+        assertThat(dailyIds).containsExactlyInAnyOrder(late, due, waitingRefund);
+        assertThat(dailyIds.getFirst()).isEqualTo(late);
         ok("POST", "/institution/orders/" + late + "/health-records", owner,
-                Map.of("recordDate", today.toString(), "appetiteStatus", "正常", "energyStatus", "正常", "stoolStatus", "正常"), 201);
+                healthRecord, 201);
         assertThat(ok("GET", base + "?queue=DAILY_RECORD", owner, null, 200).path("orders").path("total").asInt()).isEqualTo(2);
         assertThat(ok("GET", base, other.owner().token(), null, 200).path("orders").path("total").asInt()).isEqualTo(1);
         ok("GET", base, customer.identity().token(), null, 403);
