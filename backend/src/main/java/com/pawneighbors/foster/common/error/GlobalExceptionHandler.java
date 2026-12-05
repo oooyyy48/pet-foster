@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -26,7 +27,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, ConstraintViolationException.class,
-            HandlerMethodValidationException.class, MethodArgumentNotValidException.class})
+            HandlerMethodValidationException.class, MethodArgumentNotValidException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiResponse<Void>> invalidRequest() {
         return response(ErrorCode.INVALID_REQUEST);
     }
