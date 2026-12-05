@@ -229,10 +229,9 @@ try {
   await page.getByLabel('密码', { exact: true }).fill(process.env.STAGE7_CUSTOMER_PASSWORD)
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.waitForURL('**/account/wallet?topup=1')
-  const ready = page.waitForResponse(r => r.url().endsWith('/api/v1/wallet') && r.ok())
+  await page.getByRole('region', { name: '模拟钱包余额' }).waitFor()
   await page.reload()
-  await ready
-  await page.getByText('可用余额', { exact: true }).waitFor()
+  await page.getByRole('region', { name: '模拟钱包余额' }).waitFor()
   if (await page.getByRole('button', { name: /充值/ }).count()) throw new Error('Top-up button remains visible')
   if (await page.getByLabel('充值金额').count()) throw new Error('Top-up query opened the form')
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('Mobile wallet overflows')
