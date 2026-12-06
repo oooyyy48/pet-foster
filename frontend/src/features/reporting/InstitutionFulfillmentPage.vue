@@ -11,7 +11,7 @@ import { fulfillmentLocation, fulfillmentQuery, fulfillmentQueues } from './fulf
 
 const route = useRoute()
 const router = useRouter()
-const icons = { CHECK_IN: LogIn, DAILY_RECORD: ClipboardList, CHECK_OUT: DoorOpen }
+const icons = { ACCEPT: ClipboardList, CHECK_IN: LogIn, DAILY_RECORD: ClipboardList, CHECK_OUT: DoorOpen }
 const query = computed(() => fulfillmentQuery(route.query))
 const selected = computed(() => fulfillmentQueues.find((item) => item.key === query.value.queue))
 const request = useRead(query, getInstitutionFulfillment, { keepDataOnReload: true, keepDataOnChange: true })
@@ -19,10 +19,14 @@ const snapshot = request.data
 const orders = computed(() => request.dataSource.value === query.value ? snapshot.value?.orders : null)
 
 watch(orders, (value) => {
-  if (value && !route.query.queue && query.value.page === 1 && !value.total) {
-    const next = ['CHECK_OUT', 'DAILY_RECORD'].find(key =>
-      snapshot.value.counts[fulfillmentQueues.find(item => item.key === key).count] > 0)
-    if (next) router.replace(fulfillmentLocation(next))
+  if (value && !route.query.queue && query.value.page === 1) {
+    const counts = snapshot.value.counts
+    const next = counts.overdueCheckOuts > 0 ? 'CHECK_OUT'
+      : fulfillmentQueues.find(item => counts[item.count] > 0)?.key || 'CHECK_IN'
+    if (next !== selected.value.key) {
+      const target = fulfillmentLocation(next)
+      router.replace({ ...target, query: { ...route.query, ...target.query } })
+    }
   }
   if (value && value.page > 1 && !value.items.length) {
     const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
@@ -51,14 +55,6 @@ function detailLocation(item) {
         <h1>机构工作台</h1>
         <p>查看今天要照护的宠物，直接进入对应预约办理。</p>
       </div>
-      <nav class="actions" aria-label="机构预约与经营">
-        <RouterLink v-if="snapshot" class="button button-primary"
-          :to="{ name: 'institution-orders', query: { status: 'PENDING_CONFIRMATION' } }">
-          待接单 {{ snapshot.counts.awaitingConfirmation }}
-        </RouterLink>
-        <RouterLink class="button button-quiet" :to="{ name: 'institution-reports', query: reportQuery }">订单报表</RouterLink>
-        <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
-      </nav>
     </header>
 
     <section class="fulfillment-desk" aria-labelledby="today-fulfillment">
@@ -77,6 +73,9 @@ function detailLocation(item) {
           <component :is="icons[item.key]" :size="19" aria-hidden="true" />
           <span>{{ item.label }}</span>
           <strong v-if="snapshot">{{ snapshot.counts[item.count] }}</strong>
+          <small v-if="item.key === 'CHECK_OUT' && snapshot?.counts.overdueCheckOuts" class="fulfillment-overdue">
+            {{ snapshot.counts.overdueCheckOuts }} 笔逾期
+          </small>
         </RouterLink>
       </nav>
       <div class="fulfillment-list" :aria-busy="request.pending.value">
@@ -91,6 +90,7 @@ function detailLocation(item) {
               <div class="fulfillment-order">
                 <strong>{{ item.petName }}</strong><span>{{ item.serviceName }}</span>
                 <p>{{ item.orderNo }} · {{ item.checkIn }} 至 {{ item.checkOut }}</p>
+                <p v-if="selected.key === 'ACCEPT' && item.confirmationDeadlineAt">接单截止 {{ formatTime(item.confirmationDeadlineAt, snapshot.timeZone) }}</p>
               </div>
               <div class="fulfillment-action">
                 <span v-if="selected.key === 'CHECK_OUT' && item.checkOut < snapshot.today" class="fulfillment-overdue">离店逾期</span>
@@ -108,15 +108,16 @@ function detailLocation(item) {
     <section v-if="snapshot" class="fulfillment-bookings" aria-labelledby="fulfillment-bookings">
       <h2 id="fulfillment-bookings">预约进度</h2>
       <nav class="actions" aria-label="预约状态">
-        <RouterLink class="button button-quiet" :to="{ name: 'institution-orders', query: { status: 'PENDING_CONFIRMATION' } }">
-          待确认预约 · {{ snapshot.counts.awaitingConfirmation }}
-        </RouterLink>
         <RouterLink class="button button-quiet" :to="{ name: 'institution-orders', query: { status: 'AWAITING_PAYMENT' } }">
           待支付预约 · {{ snapshot.counts.awaitingPayment }}
         </RouterLink>
       </nav>
       <p>上次更新：{{ formatTime(snapshot.generatedAt, snapshot.timeZone) }}</p>
     </section>
+    <nav class="actions fulfillment-bookings" aria-label="机构经营">
+      <RouterLink class="button button-quiet" :to="{ name: 'institution-reports', query: reportQuery }">订单报表</RouterLink>
+      <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
+    </nav>
   </div>
 </template>
 
@@ -127,12 +128,14 @@ function detailLocation(item) {
 .fulfillment-meta, .fulfillment-list { padding: 1.15rem 1.4rem; }
 .fulfillment-meta p, .fulfillment-bookings p { font-size: .86rem; font-variant-numeric: tabular-nums; }
 .fulfillment-refresh, .fulfillment-action a { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
-.fulfillment-queues { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; padding: 0 1.4rem; border-bottom: 1px solid var(--line); }
-.fulfillment-queues a { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .65rem .8rem;
+.fulfillment-queues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: 0 1.4rem; border-bottom: 1px solid var(--line); }
+.fulfillment-queues a { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-width: 0; padding: .65rem .8rem;
   border-bottom: 3px solid transparent; text-decoration: none; font-weight: 650; }
 .fulfillment-queues a:hover { background: var(--tint); }
 .fulfillment-queues a.is-current { background: var(--accent-soft); border-bottom-color: var(--accent); color: var(--accent); }
 .fulfillment-queues strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.fulfillment-queues small { flex-basis: 100%; }
+@media (max-width: 600px) { .fulfillment-queues { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fulfillment-list h3 { margin: 0; font-size: 1.1rem; }
 .fulfillment-description, .fulfillment-order p { font-size: .86rem; }
 .fulfillment-rows { margin: .75rem 0 0; padding: 0; }

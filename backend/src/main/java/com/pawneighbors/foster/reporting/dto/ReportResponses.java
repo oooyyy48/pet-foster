@@ -65,11 +65,11 @@ public final class ReportResponses {
     }
 
     public record FulfillmentCounts(long checkIns, long dailyRecords, long checkOuts,
-                                    long awaitingConfirmation, long awaitingPayment) {
+                                    long awaitingConfirmation, long awaitingPayment, long overdueCheckOuts) {
     }
 
     public record FulfillmentItem(String id, String orderNo, String petName, String serviceName,
-                                  LocalDate checkIn, LocalDate checkOut) {
+                                  LocalDate checkIn, LocalDate checkOut, Instant confirmationDeadlineAt) {
     }
 
     public record InstitutionFulfillment(LocalDate today, String timeZone, Instant generatedAt, FulfillmentCounts counts,

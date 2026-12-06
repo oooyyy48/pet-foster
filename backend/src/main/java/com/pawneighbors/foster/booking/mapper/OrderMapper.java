@@ -15,7 +15,7 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface OrderMapper {
     record OrderNames(long orderId, String petName, String institutionName, String customerName,
-                      LocalDateTime confirmationDeadlineAt, Long previousOrderId) {
+                      LocalDateTime confirmationDeadlineAt, Long previousOrderId, Long petPhotoFileId) {
     }
 
     String COLUMNS = """
@@ -99,6 +99,12 @@ public interface OrderMapper {
     @Select("<script>SELECT " + COLUMNS + """
             FROM foster_order WHERE customer_account_id = #{customer}
             <if test="status != null">AND status = #{status}</if>
+            <if test="keyword != null and !keyword.isBlank()">
+                AND (LOCATE(#{keyword}, order_no) &gt; 0
+                  OR EXISTS (SELECT 1 FROM pet p WHERE p.id = foster_order.pet_id AND LOCATE(#{keyword}, p.name) &gt; 0)
+                  OR EXISTS (SELECT 1 FROM institution i WHERE i.id = foster_order.institution_id
+                      AND LOCATE(#{keyword}, i.name) &gt; 0))
+            </if>
             <choose>
               <when test="group == 'tasks'">AND status IN ('AWAITING_PAYMENT','PENDING_CONFIRMATION','REFUND_PENDING')</when>
               <when test="group == 'care'">AND status = 'CHECKED_IN'</when>
@@ -113,7 +119,7 @@ public interface OrderMapper {
             </choose>
             </script>
             """)
-    IPage<FosterOrder> listCustomer(IPage<FosterOrder> page, long customer, OrderStatus status, String group);
+    IPage<FosterOrder> listCustomer(IPage<FosterOrder> page, long customer, OrderStatus status, String group, String keyword);
 
     @Select("<script>SELECT " + COLUMNS + """
             FROM foster_order WHERE institution_id = #{institution}
@@ -140,7 +146,7 @@ public interface OrderMapper {
                                       String keyword, LocalDate from, LocalDate to, String sort);
 
     @Select("<script>SELECT o.id AS order_id, p.name AS pet_name, i.name AS institution_name, "
-            + "a.nickname AS customer_name, o.confirmation_deadline_at, o.previous_order_id "
+            + "a.nickname AS customer_name, o.confirmation_deadline_at, o.previous_order_id, p.photo_file_id AS pet_photo_file_id "
             + "FROM foster_order o LEFT JOIN pet p ON p.id = o.pet_id "
             + "LEFT JOIN institution i ON i.id = o.institution_id JOIN account a ON a.id = o.customer_account_id WHERE o.id IN "
             + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")

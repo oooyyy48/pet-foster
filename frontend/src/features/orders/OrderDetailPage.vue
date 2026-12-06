@@ -17,6 +17,7 @@ import { cents } from '@/shared/lib/money'
 import { getOrder, orderAction } from './api'
 import { orderStatuses, timelineReasons } from './status'
 import OrderSnapshot from './OrderSnapshot.vue'
+import OrderStatusBadge from './OrderStatusBadge.vue'
 import OrderConversation from './OrderConversation.vue'
 import AdminOrderActions from './AdminOrderActions.vue'
 import PetCard from '@/features/customer-profile/PetCard.vue'
@@ -53,7 +54,8 @@ const canShowHealth = computed(() => role.value !== 'admin' && !!order.value?.ch
 const checkInDay = computed(() => order.value?.timeZone && dateInZone(order.value.timeZone, new Date(now.value)) === order.value.checkIn)
 const allowed = computed(() => {
   if (role.value === 'institution') {
-    if (order.value?.status === 'PENDING_CONFIRMATION') return ['accept', 'reject']
+    if (order.value?.status === 'PENDING_CONFIRMATION' &&
+      (!order.value.confirmationDeadlineAt || Date.parse(order.value.confirmationDeadlineAt) > now.value)) return ['accept', 'reject']
     if (order.value?.status === 'CONFIRMED' && checkInDay.value) return ['check-in']
     if (order.value?.status === 'CHECKED_IN') return ['check-out']
   }
@@ -69,14 +71,13 @@ const fulfillmentReturn = computed(() => {
 })
 const hasOrderActions = computed(() => role.value === 'institution' && (allowed.value.length > 0 || !!deadline.value))
 watch(() => [order.value?.id, route.hash, id.value, detail.pending.value], async ([loadedId, hash, currentId, pending]) => {
-  if (loadedId !== currentId || pending || !['#health-records', '#order-actions'].includes(hash)) return
-  if (hash === '#order-actions' && role.value !== 'institution') return
+  if (loadedId !== currentId || pending || !['#health-records', '#order-actions', '#order-conversation', '#order-review'].includes(hash)) return
   if (hash === '#health-records' && !canShowHealth.value) return
   await nextTick()
   if (route.params.id !== currentId || route.hash !== hash) return
   const section = document.getElementById(hash.slice(1))
   section?.scrollIntoView()
-  section?.querySelector('h2')?.focus({ preventScroll: true })
+  section?.querySelector('h2, summary')?.focus({ preventScroll: true })
 }, { immediate: true })
 watch(() => [order.value?.id, route.hash, id.value], async ([loadedOrderId, hash, currentId]) => {
   if (role.value !== 'customer' || loadedOrderId !== currentId
@@ -107,7 +108,9 @@ let lastCheck = 0
 
 function refreshAtDeadline() {
   now.value = Date.now()
-  if (deadline.value && remaining.value === 0 && now.value - lastCheck >= 5000 && !action.pending.value) {
+  const confirmation = order.value?.status === 'PENDING_CONFIRMATION' && order.value.confirmationDeadlineAt
+  const expired = deadline.value && remaining.value === 0 || confirmation && Date.parse(confirmation) <= now.value
+  if (expired && now.value - lastCheck >= 5000 && !action.pending.value && !detail.pending.value) {
     lastCheck = now.value
     detail.reload()
   }
@@ -132,7 +135,6 @@ watch(id, () => {
 })
 function open(kind) {
   editing.value = kind
-  reason.value = ''
 }
 
 function submit() {
@@ -144,7 +146,10 @@ function submit() {
     try {
       await orderAction(role.value, currentId, kind, ['cancel', 'reject'].includes(kind) ? { reason: reason.value.trim() } : undefined, signal)
       unread.refresh()
-      if (id.value === currentId) editing.value = ''
+      if (id.value === currentId) {
+        editing.value = ''
+        reason.value = ''
+      }
     } finally {
       if (id.value === currentId && !signal.aborted) {
         detail.reload()
@@ -157,7 +162,7 @@ function submit() {
 
 <template>
   <RouterLink v-if="fulfillmentReturn" :to="fulfillmentReturn">返回今日履约</RouterLink>
-  <RouterLink v-else :to="{ name: role + '-orders', query: route.query }">{{ role === 'admin' ? '返回平台订单' : '返回预约列表' }}</RouterLink>
+  <RouterLink v-else :to="{ name: role + '-orders', query: route.query, hash: role === 'admin' ? '' : '#order-row-' + id }">{{ role === 'admin' ? '返回平台订单' : '返回预约列表' }}</RouterLink>
   <div class="page-heading">
     <h1>预约详情</h1>
     <div class="actions">
@@ -171,20 +176,33 @@ function submit() {
   <ReadState :pending="detail.pending.value && !order" :error="detail.error.value" private-resource @retry="detail.reload">
     <template v-if="order">
       <p v-if="quoted && quoted !== order.totalAmount" role="status" class="notice">提交时价格有变化。原报价 <MoneyAmount :value="quoted" />，当前订单金额 <MoneyAmount :value="order.totalAmount" />。</p>
-      <p v-if="order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt" class="notice">
-        机构确认截止 {{ formatTime(order.confirmationDeadlineAt, order.timeZone) }}，到期未接单将自动取消。
-      </p>
-      <p v-if="role === 'institution'">{{ order.petName }} · {{ order.customerName || '客户 #' + order.customerAccountId }}</p>
-      <nav v-if="canShowHealth && role === 'customer'" class="actions" aria-label="预约详情快捷入口">
-        <a class="button button-primary" href="#health-records">查看照护日报</a>
-      </nav>
-      <OrderSnapshot :order="order" />
-      <nav class="actions work-form" v-if="role === 'customer' && (order.previousOrderId || ['CONFIRMED','CHECKED_IN'].includes(order.status))" aria-label="关联预约">
-        <RouterLink v-if="order.previousOrderId" :to="{ name: 'customer-order', params: { id: order.previousOrderId } }">查看原预约</RouterLink>
-        <RouterLink v-if="['CONFIRMED','CHECKED_IN'].includes(order.status)" class="button button-quiet"
-          :to="{ name: 'customer-booking', params: { serviceId: order.serviceId },
-            query: { previousOrderId: order.id, checkIn: order.checkOut, petId: order.petId } }">申请续住</RouterLink>
-      </nav>
+      <section v-if="role !== 'admin'" class="order-overview" aria-label="当前预约">
+        <div class="page-heading">
+          <div><h2>{{ order.petName || pet?.name || order.serviceName }}</h2>
+            <p>{{ role === 'institution' ? order.customerName || '客户 #' + order.customerAccountId : order.institutionName }} · {{ order.serviceName }}</p></div>
+          <OrderStatusBadge :status="order.status" />
+        </div>
+        <p><strong>{{ order.checkIn }} 至 {{ order.checkOut }}</strong> · {{ order.nights }} 晚 · {{ order.timeZone }}</p>
+        <p v-if="order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt">
+          接单截止 <strong>{{ formatTime(order.confirmationDeadlineAt, order.timeZone) }}</strong>，到期未接单将自动取消。
+        </p>
+        <div v-if="role === 'customer' && order.status === 'CONFIRMED'">
+          <p>请在 <strong>{{ order.checkIn }}</strong> 到店办理入住，提前备好宠物日常用品和疫苗资料。</p>
+          <RouterLink :to="{ name: 'institution-detail', params: { id: order.institutionId } }">查看机构地址</RouterLink>
+        </div>
+        <p v-if="role === 'customer' && order.status === 'REFUND_PENDING'">平台正在审核退款申请。</p>
+        <div v-if="role === 'customer' && order.status === 'COMPLETED'" class="actions order-summary-links">
+          <RouterLink :to="{ hash: '#order-review' }" class="button button-primary">查看或填写评价</RouterLink>
+          <RouterLink v-if="canShowHealth" :to="{ hash: '#health-records' }" class="button button-quiet">查看照护记录</RouterLink>
+        </div>
+        <p v-if="role === 'institution' && (detail.data.value.careSnapshot ? detail.data.value.careSnapshot.specialCareNotes : pet?.specialCareNotes)" class="preserve-lines">
+          <strong>{{ detail.data.value.careSnapshot ? '预约时的照护要求' : '档案照护要求' }}</strong> ·
+          {{ detail.data.value.careSnapshot ? detail.data.value.careSnapshot.specialCareNotes : pet.specialCareNotes }}
+        </p>
+        <p v-if="role === 'institution' && detail.data.value.careSnapshot?.vaccinationNotes" class="preserve-lines">
+          <strong>预约时的疫苗说明</strong> · {{ detail.data.value.careSnapshot.vaccinationNotes }}
+        </p>
+      </section>
       <dl v-if="role === 'admin'" class="data-list">
         <dt>机构 ID</dt><dd>{{ order.institutionId }}</dd>
         <dt>客户 ID</dt><dd>{{ order.customerAccountId }}</dd>
@@ -194,16 +212,16 @@ function submit() {
       <AdminOrderActions v-if="role === 'admin'" :key="order.id" :order="order" :now="now"
         :refreshing="detail.pending.value" @changed="detail.reload" />
       <p v-if="role === 'institution' && order.status === 'CONFIRMED' && !allowed.includes('check-in')">请在 {{ order.timeZone }} 当地的计划入住日（{{ order.checkIn }}）登记入住。</p>
-      <p v-if="role === 'customer' && order.status === 'CONFIRMED' && wallet.data.value">模拟钱包余额 <MoneyAmount :value="wallet.data.value.balance" /></p>
-      <section v-if="deadline || allowed.length || (fulfillmentReturn && route.hash === '#order-actions')"
-        :id="role === 'institution' ? 'order-actions' : undefined" class="work-section">
-        <h2 :tabindex="role === 'institution' ? -1 : undefined">{{ deadline ? (role === 'customer' ? '模拟支付' : '付款进度') : '预约操作' }}</h2>
-        <p v-if="fulfillmentReturn && !hasOrderActions">此预约目前没有可办理的操作。请返回今日履约查看最新待办。</p>
+      <section v-if="deadline || allowed.length || editing || route.hash === '#order-actions'" id="order-actions" class="work-section order-action-section">
+        <h2 tabindex="-1">{{ deadline ? (role === 'customer' ? '模拟支付' : '付款进度') : '预约操作' }}</h2>
+        <p v-if="role === 'institution' && !hasOrderActions">预约状态已更新。返回列表查看其他待办。</p>
+        <p v-if="editing && !allowed.includes(editing)" role="status">原操作已不可用。查看最新状态后继续办理。已填写的原因仍保留在本页。</p>
         <template v-if="deadline">
           <p>支付截止 {{ formatTime(deadline, order.timeZone) }}（{{ order.timeZone }}）</p>
           <p v-if="remaining" class="order-countdown">剩余 {{ timerLabel }}</p>
           <p v-else role="status">已到支付截止时间，正在核对订单状态。</p>
           <template v-if="role === 'customer'">
+            <p>应付 <strong class="money-value"><MoneyAmount :value="order.totalAmount" /></strong></p>
             <p v-if="wallet.data.value">模拟钱包余额 <MoneyAmount :value="wallet.data.value.balance" /></p>
             <p v-if="wallet.error.value">暂时无法读取余额。{{ wallet.error.value.message }}</p>
             <div class="actions work-form">
@@ -234,7 +252,16 @@ function submit() {
           </fieldset>
         </form>
       </section>
+      <RefundSection v-if="role === 'customer' && order.status === 'REFUND_PENDING'" id="order-refunds" :key="'refund-' + order.id" :order="order"
+        :refreshing="detail.pending.value" @changed="detail.reload" />
       <HealthRecords v-if="canShowHealth" :key="order.id" :order="order" :institution="role === 'institution'" :refreshing="detail.pending.value" />
+      <OrderReview v-if="role === 'customer' && order.status === 'COMPLETED'" id="order-review" :key="order.id" :order="order" />
+      <nav v-if="role === 'customer' && (order.previousOrderId || ['CONFIRMED','CHECKED_IN'].includes(order.status))" class="actions work-form" aria-label="关联预约">
+        <RouterLink v-if="order.previousOrderId" :to="{ name: 'customer-order', params: { id: order.previousOrderId } }">查看原预约</RouterLink>
+        <RouterLink v-if="['CONFIRMED','CHECKED_IN'].includes(order.status)" class="button button-quiet"
+          :to="{ name: 'customer-booking', params: { serviceId: order.serviceId },
+            query: { previousOrderId: order.id, checkIn: order.checkOut, petId: order.petId } }">申请续住</RouterLink>
+      </nav>
       <OrderConversation v-if="role !== 'admin'" :key="'messages-' + order.id + (route.hash === '#order-conversation')"
         :id="order.id" :time-zone="order.timeZone" :highlighted="route.hash === '#order-conversation'" />
       <section v-if="pet" class="work-section order-pet-section" aria-labelledby="order-pet-heading">
@@ -246,10 +273,11 @@ function submit() {
         <div class="order-pet-card"><PetCard :pet="pet" @open="petOpen = true" /></div>
         <PetDetailDialog v-if="petOpen" :pet="pet" @close="petOpen = false" />
       </section>
-      <RefundSection v-if="role === 'customer' && order.paidAt" id="order-refunds" :key="order.id" :order="order"
+      <RefundSection v-if="role === 'customer' && order.paidAt && order.status !== 'REFUND_PENDING'" id="order-refunds" :key="order.id" :order="order"
         :refreshing="detail.pending.value" @changed="detail.reload" />
-      <OrderReview v-if="role === 'customer' && order.status === 'COMPLETED'" :key="order.id" :order="order" />
       <OrderComplaints v-if="role === 'customer'" id="order-complaints" :key="order.id" :order="order" />
+      <OrderSnapshot :order="order" :show-status="role === 'admin'" />
+      <p v-if="role === 'customer' && order.status === 'CONFIRMED' && wallet.data.value">模拟钱包余额 <MoneyAmount :value="wallet.data.value.balance" /></p>
       <section class="work-section">
         <h2>订单时间线</h2>
         <ol class="order-timeline plain-list">
@@ -265,5 +293,10 @@ function submit() {
 </template>
 
 <style scoped>
+.order-overview { margin-block: 1rem; padding: clamp(.9rem, 2.5vw, 1.35rem); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.order-overview h2 { font-size: 1.35rem; }
+.order-overview p { margin-top: .35rem; overflow-wrap: anywhere; }
+.order-summary-links { margin-top: .75rem; }
+.order-action-section { scroll-margin-top: 1rem; }
 .order-pet-card { max-width: 21rem; margin-top: .75rem; }
 </style>

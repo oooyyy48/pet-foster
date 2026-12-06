@@ -1,6 +1,8 @@
 import { pageNumber } from '@/shared/lib/fields'
 
 export const fulfillmentQueues = [
+  { key: 'ACCEPT', count: 'awaitingConfirmation', label: '待接单', action: '处理接单', hash: '#order-actions',
+    description: '按接单截止时间排序。', empty: '没有待接单的预约。' },
   { key: 'CHECK_IN', count: 'checkIns', label: '待入住', action: '登记入住', hash: '#order-actions',
     description: '计划今天入住、已付款但尚未登记的订单。', empty: '今天没有待登记入住的订单。' },
   { key: 'DAILY_RECORD', count: 'dailyRecords', label: '待填日报', action: '填写日报', hash: '#health-records',
@@ -15,5 +17,5 @@ export function fulfillmentQuery(query) {
 }
 
 export function fulfillmentLocation(queue, page = 1) {
-  return { name: 'institution-dashboard', query: { queue: queue === 'CHECK_IN' ? undefined : queue, page: page > 1 ? page : undefined } }
+  return { name: 'institution-dashboard', query: { queue, page: page > 1 ? page : undefined } }
 }

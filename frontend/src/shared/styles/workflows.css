@@ -53,6 +53,7 @@ textarea { width: 100%; resize: vertical; }
 .order-status:is([data-status="PENDING_CONFIRMATION"], [data-status="AWAITING_PAYMENT"]) { background: #fae7c8; color: #71420d; }
 .order-status:is([data-status="REJECTED"], [data-status="CANCELLED"]) { background: var(--tint); color: var(--muted); }
 .order-status:is([data-status="REFUND_PENDING"], [data-status="REFUNDED"]) { background: #ede7f4; color: #50366e; }
+.order-status:is([data-status="CONFIRMED"], [data-status="CHECKED_IN"]) { background: #dce8d9; color: #2b492f; }
 .order-summary h2 { margin-bottom: .15rem; }
 .order-timeline { border-inline-start: 1px solid var(--line); padding-inline-start: 1.2rem; margin-inline-start: .25rem; }
 .order-timeline li { position: relative; margin-block: 1rem; }

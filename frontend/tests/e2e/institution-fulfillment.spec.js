@@ -22,10 +22,11 @@ async function start(page) {
       if (failure) return route.fulfill({ status: 503, json: { code: 'FAILED', message: '稍后重试' } })
       const queue = searchParams.get('queue')
       const pageNumber = Number(searchParams.get('page'))
-      const counts = { checkIns: 0, dailyRecords: 11, checkOuts: 2, awaitingConfirmation: 3, awaitingPayment: 1 }
+      const counts = { checkIns: 1, dailyRecords: 11, checkOuts: 2, awaitingConfirmation: 3, awaitingPayment: 1, overdueCheckOuts: 1 }
       const list = queue === 'DAILY_RECORD'
         ? Array.from({ length: 11 }, (_, index) => row(index + 7))
-        : queue === 'CHECK_OUT' ? [row(34, '2026-12-04'), row(35)] : []
+        : queue === 'CHECK_OUT' ? [row(34, '2026-12-04'), row(35)]
+          : queue === 'CHECK_IN' ? [row(1)] : []
       data = { today, timeZone: zone, generatedAt: '2026-12-05T03:15:00Z', counts, queue,
         orders: { items: list.slice((pageNumber - 1) * 10, pageNumber * 10), page: pageNumber, pageSize: 10, total: list.length } }
     }
@@ -45,7 +46,7 @@ test('fulfillment keeps the selected queue and page when opening an action and r
   await start(page)
   await page.goto('/institution/dashboard')
   await expect(page.getByRole('button', { name: '打开功能菜单' })).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByText('今天没有待登记入住的订单。')).toBeVisible()
+  await expect(page).toHaveURL('/institution/dashboard?queue=CHECK_OUT')
   const queue = page.getByRole('navigation', { name: '履约队列' })
   await queue.getByRole('link', { name: /待填日报/ }).focus()
   await page.keyboard.press('Enter')

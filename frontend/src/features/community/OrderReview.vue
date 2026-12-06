@@ -35,7 +35,7 @@ function submit() {
 </script>
 <template>
   <section class="work-section">
-    <h2>寄养评价</h2>
+    <h2 tabindex="-1">寄养评价</h2>
     <WriteState :error="write.error.value" :notice="write.notice.value" />
     <ReadState :pending="review.pending.value" :error="review.error.value" @retry="review.reload">
       <ReviewContent v-if="review.data.value" :review="review.data.value" />

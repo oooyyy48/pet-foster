@@ -167,8 +167,8 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await customer.getByLabel('宠物名字').fill('小满')
     await expect(customer.getByLabel('宠物类型')).toHaveValue('CAT')
     await customer.getByRole('button', { name: '保存宠物资料' }).click()
-    await expect(customer).toHaveURL(redirect)
-    await expect(customer.getByLabel('寄养宠物').getByRole('option', { name: '小满' })).toBeAttached()
+    await expect(customer).toHaveURL(url => url.pathname + url.search.replace(/&?petId=\d+/, '') === redirect)
+    await expect(customer.getByRole('radio', { name: '小满' })).toBeChecked()
 
     await customer.goto('/account/pets')
     await customer.getByRole('button', { name: '小满', exact: true }).click()

@@ -3,7 +3,7 @@ import { shallowRef, watch } from 'vue'
 import { isCanceled } from '@/shared/api/http'
 import { downloadMedia, privateObjectUrl, releasePrivateObjectUrl } from './download'
 
-const props = defineProps({ id: { type: String, required: true }, label: { type: String, required: true }, eager: Boolean })
+const props = defineProps({ id: { type: String, required: true }, label: { type: String, required: true }, eager: Boolean, expandable: Boolean })
 const preview = shallowRef(null)
 const loading = shallowRef(false)
 const error = shallowRef(null)
@@ -36,7 +36,10 @@ watch(() => [props.id, attempt.value], async ([id, count], _, cleanup) => {
 
 <template>
   <div class="private-media">
-    <img v-if="preview?.type.startsWith('image/')" :src="preview.url" :alt="label" />
+    <a v-if="expandable && preview?.type.startsWith('image/')" :href="preview.url" target="_blank" rel="noopener" :aria-label="'查看大图 ' + label">
+      <img :src="preview.url" :alt="label" />
+    </a>
+    <img v-else-if="preview?.type.startsWith('image/')" :src="preview.url" :alt="label" />
     <video v-else-if="preview?.type.startsWith('video/')" :src="preview.url" :aria-label="label" controls playsinline preload="metadata" />
     <a v-else-if="preview" class="button button-quiet" :href="preview.url" target="_blank" rel="noopener">打开{{ label }}</a>
     <button v-else-if="!eager || error" class="button button-quiet" type="button" :disabled="loading" @click="attempt++">

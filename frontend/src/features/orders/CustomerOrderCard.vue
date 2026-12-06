@@ -1,7 +1,8 @@
 <script setup>
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
 import { computed } from 'vue'
-import { orderStatuses } from './status'
+import OrderStatusBadge from './OrderStatusBadge.vue'
+import PetPhoto from '@/features/customer-profile/PetPhoto.vue'
 import {
   customerOrderAction,
   customerOrderHint,
@@ -12,6 +13,7 @@ import {
 
 const props = defineProps({
   order: { type: Object, required: true },
+  query: { type: Object, default: () => ({}) },
 })
 
 const action = computed(() => customerOrderAction(props.order))
@@ -19,26 +21,27 @@ const tone = computed(() => customerOrderTone(props.order.status))
 const title = computed(() => props.order.petName
   ? `${props.order.petName} · ${props.order.serviceName}`
   : props.order.serviceName)
+const detailTarget = computed(() => ({ name: 'customer-order', params: { id: props.order.id }, query: props.query }))
 const actionTarget = computed(() => {
   if (action.value.kind === 'search') return { name: 'institutions' }
-  const target = {
-    name: 'customer-order',
-    params: { id: props.order.id },
-  }
+  const target = { ...detailTarget.value }
   if (action.value.kind === 'health') target.hash = '#health-records'
+  if (props.order.status === 'AWAITING_PAYMENT') target.hash = '#order-actions'
+  if (props.order.status === 'REFUND_PENDING') target.hash = '#order-refunds'
   return target
 })
 </script>
 
 <template>
-  <article class="customer-order-card" :class="'is-' + tone">
-    <div class="order-pet-mark" aria-hidden="true">{{ petInitial(order.petName) }}</div>
+  <article :id="'order-row-' + order.id" tabindex="-1" class="customer-order-card" :class="'is-' + tone">
+    <PetPhoto v-if="order.petPhotoFileId" :pet="{ photoFileId: order.petPhotoFileId }" class="order-pet-mark" />
+    <div v-else class="order-pet-mark" aria-hidden="true">{{ petInitial(order.petName) }}</div>
     <div class="order-card-copy">
       <div class="order-card-topline">
-        <span class="order-status customer-order-status">{{ orderStatuses[order.status] || order.status }}</span>
+        <OrderStatusBadge :status="order.status" />
         <span class="order-card-reference">{{ order.orderNo }}</span>
       </div>
-      <h2><RouterLink :to="{ name: 'customer-order', params: { id: order.id } }">{{ title }}</RouterLink></h2>
+      <h3><RouterLink :to="detailTarget">{{ title }}</RouterLink></h3>
       <p class="order-card-context">
         <span v-if="order.institutionName">{{ order.institutionName }}</span>
         <span>{{ formatStayRange(order) }} · {{ order.nights }} 晚</span>
@@ -89,19 +92,6 @@ const actionTarget = computed(() => {
   gap: .45rem .7rem;
 }
 
-.customer-order-status {
-  padding: .2rem .48rem;
-  border-radius: 5px;
-  font-size: .76rem;
-  font-weight: 720;
-}
-
-.is-attention .customer-order-status { background: #fae7c8; color: #71420d; }
-.is-waiting .customer-order-status { background: #efe9d9; color: #67563b; }
-.is-live .customer-order-status { background: #e4eddf; color: #36513a; }
-.is-danger .customer-order-status { background: var(--error-soft); color: var(--error); }
-.is-neutral .customer-order-status { background: #eeece7; color: #5c5d57; }
-
 .order-card-reference {
   color: var(--muted);
   font-size: .75rem;
@@ -109,14 +99,14 @@ const actionTarget = computed(() => {
   overflow-wrap: anywhere;
 }
 
-.order-card-copy h2 {
+.order-card-copy h3 {
   margin-top: .35rem;
   font-size: 1.08rem;
   line-height: 1.35;
 }
 
-.order-card-copy h2 a { text-decoration: none; }
-.order-card-copy h2 a:hover { text-decoration: underline; }
+.order-card-copy h3 a { text-decoration: none; }
+.order-card-copy h3 a:hover { text-decoration: underline; }
 
 .order-card-context,
 .order-card-hint {

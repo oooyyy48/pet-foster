@@ -1,16 +1,16 @@
 <script setup>
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
 import { formatTime } from '@/shared/lib/fields'
-import { orderStatuses } from './status'
+import OrderStatusBadge from './OrderStatusBadge.vue'
 
-defineProps({ order: { type: Object, required: true } })
+defineProps({ order: { type: Object, required: true }, showStatus: Boolean })
 </script>
 
 <template>
   <div class="order-summary work-section">
     <div class="page-heading">
-      <div><h2>{{ order.serviceName }}</h2><p class="order-reference">{{ order.orderNo }}</p></div>
-      <span class="order-status" :data-status="order.status">{{ orderStatuses[order.status] || order.status }}</span>
+      <div><h2>{{ showStatus ? order.serviceName : '费用与时间明细' }}</h2><p class="order-reference">{{ order.orderNo }}</p></div>
+      <OrderStatusBadge v-if="showStatus" :status="order.status" />
     </div>
     <dl class="data-list">
       <dt>寄养日期</dt><dd>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.timeZone }}</dd>

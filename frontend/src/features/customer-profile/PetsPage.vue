@@ -134,7 +134,9 @@ function submit() {
     discard()
     selected.value = result
     if (!id && returnTo.value) {
-      await router.push(returnTo.value)
+      const booking = router.resolve(returnTo.value)
+      await router.push({ name: booking.name, params: booking.params,
+        query: { ...booking.query, petId: result.id } })
       return
     }
     if (id && data.value) {

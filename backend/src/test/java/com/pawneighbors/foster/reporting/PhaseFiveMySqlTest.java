@@ -73,12 +73,22 @@ class PhaseFiveMySqlTest {
         ok("POST", "/institution/orders/" + recorded + "/health-records", owner,
                 healthRecord, 201);
         fulfillmentOrder(other, customer, today, today.plusDays(1), "CONFIRMED");
+        var laterAcceptance = fulfillmentOrder(shop, customer, today, today.plusDays(1), "PENDING_CONFIRMATION");
+        var earlierAcceptance = fulfillmentOrder(shop, customer, today, today.plusDays(1), "PENDING_CONFIRMATION");
+        fulfillmentOrder(other, customer, today, today.plusDays(1), "PENDING_CONFIRMATION");
+        db.update("UPDATE foster_order SET confirmation_deadline_at=UTC_TIMESTAMP(3)+INTERVAL 20 MINUTE WHERE id=?", laterAcceptance);
+        db.update("UPDATE foster_order SET confirmation_deadline_at=UTC_TIMESTAMP(3)+INTERVAL 10 MINUTE WHERE id=?", earlierAcceptance);
 
         String base = "/institution/dashboard/fulfillment";
         var checkIns = ok("GET", base, owner, null, 200);
         assertThat(checkIns.path("today").asString()).isEqualTo(today.toString());
         assertThat(checkIns.path("timeZone").asString()).isEqualTo(localZone);
         assertThat(checkIns.path("counts").path("checkIns").asInt()).isEqualTo(11);
+        assertThat(checkIns.path("counts").path("overdueCheckOuts").asInt()).isEqualTo(1);
+        var accept = ok("GET", base + "?queue=ACCEPT", owner, null, 200).path("orders");
+        assertThat(accept.path("items").valueStream().map(item -> item.path("id").asLong()).toList())
+                .containsExactly(earlierAcceptance, laterAcceptance);
+        assertThat(accept.path("items").get(0).path("confirmationDeadlineAt").asString()).endsWith("Z");
         assertThat(checkIns.path("orders").path("items").size()).isEqualTo(10);
         assertThat(checkIns.path("orders").path("items").get(0).path("id").asString()).isEqualTo(Long.toString(first));
         assertThat(checkIns.path("orders").path("items").get(0).path("petName").asString()).isEqualTo("团团");
@@ -561,7 +571,8 @@ class PhaseFiveMySqlTest {
     private long fulfillmentOrder(Shop shop, Customer customer, LocalDate in, LocalDate out, String status) {
         String number = UUID.randomUUID().toString();
         var reference = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
-        var checkedIn = status.equals("CONFIRMED") ? null : reference.minusHours(2);
+        boolean unpaid = status.equals("PENDING_CONFIRMATION");
+        var checkedIn = unpaid || status.equals("CONFIRMED") ? null : reference.minusHours(2);
         db.update("""
                 INSERT INTO foster_order (order_no,customer_account_id,institution_id,service_id,pet_id,create_request_id,
                     check_in_date,check_out_date,stay_time_zone,nights,service_name_snapshot,nightly_price_snapshot,total_amount,
@@ -570,7 +581,8 @@ class PhaseFiveMySqlTest {
                     JSON_OBJECT('version',1,'beforeCheckInRatio',1,'afterCheckInRatio',0.5,'roundingMode','HALF_UP'),
                     ?,?,?,?,?)
                 """, number, customer.identity().id(), shop.id(), shop.service(), customer.pet(), number, in, out, shop.zone(),
-                out, in, out, in, status, reference.minusHours(3), reference.minusHours(4), checkedIn, reference.minusHours(5));
+                out, in, out, in, status, unpaid ? null : reference.minusHours(3),
+                unpaid ? null : reference.minusHours(4), checkedIn, reference.minusHours(5));
         return db.queryForObject("SELECT id FROM foster_order WHERE order_no=?", Long.class, number);
     }
 

@@ -67,9 +67,8 @@ for (const width of [390, 1280]) {
       const booking = '/account/booking/' + service.id
       const quote = async (selected, start = 2) => {
         await customer.goto(booking + '?checkIn=' + day(start) + '&checkOut=' + day(start + 1))
-        await customer.getByLabel('寄养宠物').selectOption(selected)
-        await customer.getByRole('button', { name: '获取报价' }).click()
-        await expect(customer.getByRole('heading', { name: '寄养报价' })).toBeVisible()
+        await customer.locator(`input[name="booking-pet"][value="${selected}"]`).check()
+        await expect(customer.getByRole('button', { name: '提交预约' })).toBeVisible()
       }
 
       await quote(pet.id)
@@ -79,7 +78,7 @@ for (const width of [390, 1280]) {
       await send(request, 'DELETE', '/pets/' + secondPet.id, undefined, customerToken)
       await customer.getByRole('button', { name: '提交预约' }).click()
       await expect(customer.getByRole('heading', { name: '操作未完成' })).toBeVisible()
-      await expect(customer.getByRole('option', { name: '小点' })).toHaveCount(0)
+      await expect(customer.getByRole('radio', { name: '小点' })).toHaveCount(0)
 
       await quote(pet.id, 3)
       await send(request, 'PUT', servicePath + '/capacity-days', { checkIn: day(3), checkOut: day(4), capacity: 0 }, ownerToken)
@@ -89,6 +88,9 @@ for (const width of [390, 1280]) {
 
       await quote(pet.id)
       await send(request, 'PUT', servicePath, { ...serviceFields, nightlyPrice: '50.00' }, ownerToken)
+      await customer.getByRole('button', { name: '提交预约' }).click()
+      await expect(customer.getByText('价格或退款规则已更新，请核对后再次提交。')).toBeVisible()
+      expect((await send(request, 'GET', '/orders', undefined, customerToken)).total).toBe(0)
       const submissions = []
       await customer.route('**/api/v1/orders', async (route) => {
         if (route.request().method() !== 'POST') return route.continue()
@@ -100,7 +102,7 @@ for (const width of [390, 1280]) {
       })
       await customer.getByRole('button', { name: '提交预约' }).click()
       await customer.getByRole('button', { name: '重试同一笔预约' }).click()
-      await expect(customer.getByText(/原报价 ¥45.00，当前订单金额 ¥50.00/)).toBeVisible()
+      await expect(customer.locator('.order-status')).toHaveText('待机构确认')
       expect(submissions).toHaveLength(2)
       expect(submissions[0]).toEqual(submissions[1])
       const customerPath = new URL(customer.url()).pathname
@@ -109,9 +111,22 @@ for (const width of [390, 1280]) {
       await expect(customer.locator('.order-status')).toHaveText('待机构确认')
       const firstOrders = await send(request, 'GET', '/orders', undefined, customerToken)
       expect(firstOrders.total).toBe(1)
+      const orderNo = firstOrders.items[0].orderNo
+      expect((await send(request, 'GET', '/orders?keyword=' + orderNo, undefined, customerToken)).total).toBe(1)
+      const otherToken = (await send(request, 'POST', '/auth/login', otherAccount)).accessToken
+      expect((await send(request, 'GET', '/orders?keyword=' + orderNo, undefined, otherToken)).total).toBe(0)
 
       await owner.goto('/institution/orders?status=PENDING_CONFIRMATION')
-      await owner.getByRole('link', { name: serviceFields.name }).click()
+      if (width === 390) {
+        for (const target of [360, 390, 768, 1440]) {
+          await owner.setViewportSize({ width: target, height: 900 })
+          await expect(owner.getByRole('link', { name: '处理接单', exact: true })).toBeVisible()
+          expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+          if (process.env.E2E_BOOKING_SCREENSHOTS) await owner.screenshot({ path: info.outputPath(`institution-orders-${target}.png`) })
+        }
+        await owner.setViewportSize(viewport)
+      }
+      await owner.getByRole('link', { name: '处理接单', exact: true }).click()
       await owner.getByRole('button', { name: '接单', exact: true }).click()
       await owner.getByRole('button', { name: '确认接单' }).click()
       await expect(owner.locator('.order-status')).toHaveText('待支付')

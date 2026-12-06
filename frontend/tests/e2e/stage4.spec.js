@@ -110,7 +110,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
       }
       await ownerPage.getByRole('button', { name: '登记入住', exact: true }).click()
       await ownerPage.getByRole('button', { name: '确认登记入住' }).click()
-      await expect(ownerPage.locator('.order-summary .order-status')).toHaveText('已入住')
+      await expect(ownerPage.locator('.order-overview .order-status')).toHaveText('已入住')
     }
     const id = await paidOrder()
     await checkIn(id, true)
@@ -122,7 +122,8 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await ownerPage.getByRole('button', { name: '填写日报' }).click()
     await expect(ownerPage.getByLabel('记录日期')).toHaveAttribute('min', day(0))
     await expect(ownerPage.getByLabel('记录日期')).toHaveAttribute('max', day(0))
-    await ownerPage.getByLabel('食欲').fill('食欲下降')
+    await ownerPage.getByRole('group', { name: '食欲' }).getByRole('button', { name: '自定义' }).click()
+    await ownerPage.getByLabel('自定义食欲').fill('食欲下降')
     await ownerPage.getByLabel('照护备注').fill('已加密观察频次')
     await ownerPage.getByLabel('标记异常并通知宠物主人').check()
 
@@ -164,7 +165,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
 
     await ownerPage.getByRole('button', { name: '登记离店', exact: true }).click()
     await ownerPage.getByRole('button', { name: '确认登记离店' }).click()
-    await expect(ownerPage.locator('.order-summary .order-status')).toHaveText('已完成')
+    await expect(ownerPage.locator('.order-overview .order-status')).toHaveText('已完成')
     await customerPage.getByRole('button', { name: '刷新订单' }).click()
     await customerPage.getByLabel('评价内容').fill('照护记录清晰')
     await customerPage.getByRole('button', { name: '发布评价' }).click()
@@ -230,13 +231,13 @@ test('fulfillment, private media, notifications, community and checked-in refund
       await customerPage.getByRole('button', { name: '申请退款', exact: true }).click()
       await customerPage.getByLabel('申请原因').fill('提前结束寄养')
       await customerPage.getByRole('button', { name: '提交退款申请' }).click()
-      await expect(customerPage.locator('.order-summary .order-status')).toHaveText('退款审核中')
+      await expect(customerPage.locator('.order-overview .order-status')).toHaveText('退款审核中')
       const result = await call(request, 'GET', '/orders/' + refundOrder + '/refund-requests', customerToken)
       await adminPage.goto('/admin/refunds/' + result.find((entry) => entry.status === 'PENDING').id)
     }
     await applyAndOpen()
     await ownerPage.getByRole('button', { name: '刷新订单' }).click()
-    await expect(ownerPage.locator('.order-summary .order-status')).toHaveText('退款审核中')
+    await expect(ownerPage.locator('.order-overview .order-status')).toHaveText('退款审核中')
     await ownerPage.getByRole('button', { name: '填写日报' }).click()
     await ownerPage.getByRole('button', { name: '保存日报' }).click()
     await expect(ownerPage.getByText('健康日报已保存。')).toBeVisible()
@@ -245,7 +246,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await adminPage.getByRole('button', { name: '保存退款决定' }).click()
     await expect(adminPage.getByText('审核结果已保存。')).toBeVisible()
     await ownerPage.getByRole('button', { name: '刷新订单' }).click()
-    await expect(ownerPage.locator('.order-summary .order-status')).toHaveText('已入住')
+    await expect(ownerPage.locator('.order-overview .order-status')).toHaveText('已入住')
     await applyAndOpen()
     await adminPage.getByLabel('审核决定').selectOption('APPROVED')
     await adminPage.getByLabel('批准金额（元）').fill('15.00')

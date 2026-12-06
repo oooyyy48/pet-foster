@@ -30,10 +30,15 @@ const form = reactive({ recordDate: '', appetiteStatus: '正常', energyStatus: 
 const fields = { appetiteStatus: '食欲', energyStatus: '精神', stoolStatus: '排便' }
 const observations = { appetiteStatus: ['正常', '略少', '拒食'], energyStatus: ['正常', '活动减少', '精神差'],
   stoolStatus: ['正常', '偏软', '未观察到'] }
+const custom = reactive({})
 const files = ref([])
+let nextAttachment = 0
 let timer
 onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 15000) })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  clearInterval(timer)
+  files.value.forEach(entry => URL.revokeObjectURL(entry.preview))
+})
 watch(() => props.refreshing, (value) => { if (value) records.reload() })
 
 function open() {
@@ -45,9 +50,31 @@ function addFiles(event) {
   if (files.value.length + incoming.length > 100) {
     write.error.value = new ApiError('TOO_MANY_FILES', '每份日报最多选择 100 个附件，实际上传上限以平台设置为准。')
   } else {
-    files.value.push(...incoming.map((file) => ({ file, id: null })))
+    files.value.push(...incoming.map(file => ({ key: nextAttachment++, file, id: null,
+      preview: URL.createObjectURL(file), error: null })))
   }
   event.target.value = ''
+}
+function removeFile(entry) {
+  URL.revokeObjectURL(entry.preview)
+  files.value = files.value.filter(file => file.key !== entry.key)
+}
+async function saveAttachment(entry, signal) {
+  if (entry.id) return
+  entry.error = null
+  try {
+    entry.id = (await uploadMedia(entry.file, 'HEALTH_RECORD', signal)).id
+  } catch (cause) {
+    if (!signal.aborted) entry.error = cause.message || '上传失败'
+    throw cause
+  }
+}
+function retryAttachment(entry) {
+  return write.run(signal => saveAttachment(entry, signal))
+}
+function chooseObservation(key, value) {
+  custom[key] = value === null
+  form[key] = value ?? (observations[key].includes(form[key]) ? '' : form[key])
 }
 function submit() {
   return write.run(async (signal) => {
@@ -58,7 +85,7 @@ function submit() {
     }
     try {
       for (const attachment of files.value) {
-        attachment.id ||= (await uploadMedia(attachment.file, 'HEALTH_RECORD', signal)).id
+        await saveAttachment(attachment, signal)
       }
       await http.post(path.value, {
         ...form, note: form.note.trim(), fileIds: files.value.map((attachment) => attachment.id),
@@ -67,7 +94,9 @@ function submit() {
       if (!signal.aborted) records.reload()
     }
     editing.value = false
+    files.value.forEach(entry => URL.revokeObjectURL(entry.preview))
     files.value = []
+    for (const key of Object.keys(custom)) custom[key] = false
     Object.assign(form, { appetiteStatus: '正常', energyStatus: '正常', stoolStatus: '正常', abnormal: false, note: '' })
   }, '健康日报已保存。')
 }
@@ -84,19 +113,28 @@ function submit() {
       <fieldset class="form-reset" :disabled="write.pending.value || refreshing || records.pending.value">
         <div class="field-grid">
           <label class="form-field">记录日期<input v-model="form.recordDate" type="date" :min="first" :max="today" required /></label>
-          <label v-for="(label, key) in fields" :key="key" class="form-field">{{ label }}
-            <input v-model.trim="form[key]" :list="'health-observations-' + key" maxlength="32" required />
-            <datalist :id="'health-observations-' + key">
-              <option v-for="value in observations[key]" :key="value" :value="value" />
-            </datalist>
-          </label>
+          <fieldset v-for="(label, key) in fields" :key="key" class="observation">
+            <legend>{{ label }}</legend>
+            <div class="actions">
+              <button v-for="value in observations[key]" :key="value" class="button button-quiet" type="button"
+                :aria-pressed="!custom[key] && form[key] === value" @click="chooseObservation(key, value)">{{ value }}</button>
+              <button class="button button-quiet" type="button" :aria-pressed="!!custom[key]" @click="chooseObservation(key, null)">自定义</button>
+            </div>
+            <label v-if="custom[key]" class="form-field">自定义{{ label }}<input v-model.trim="form[key]" maxlength="32" required /></label>
+          </fieldset>
           <label class="form-field field-wide">照护备注<textarea v-model="form.note" maxlength="2000" rows="3" /></label>
           <label class="form-field field-wide">照片或视频<input type="file" multiple accept="image/png,image/jpeg,video/mp4" @change="addFiles" /></label>
         </div>
-        <ul v-if="files.length" class="plain-list">
-          <li v-for="(entry, index) in files" :key="index" class="inline-row">
-            <span>{{ entry.file.name }}</span>
-            <button class="button button-quiet" type="button" @click="files.splice(index, 1)">移除</button>
+        <ul v-if="files.length" class="plain-list attachment-draft">
+          <li v-for="entry in files" :key="entry.key">
+            <img v-if="entry.file.type.startsWith('image/')" :src="entry.preview" :alt="entry.file.name" />
+            <video v-else :src="entry.preview" :aria-label="entry.file.name" controls playsinline preload="metadata" />
+            <p>{{ entry.file.name }}</p>
+            <p v-if="entry.error" role="alert" class="field-error">{{ entry.error }}</p>
+            <div class="actions">
+              <button v-if="entry.error" class="button button-quiet" type="button" @click="retryAttachment(entry)">重试上传</button>
+              <button class="button button-quiet" type="button" :aria-label="'移除 ' + entry.file.name" @click="removeFile(entry)">移除</button>
+            </div>
           </li>
         </ul>
         <label><input v-model="form.abnormal" type="checkbox" /> 标记异常并通知宠物主人</label>
@@ -111,12 +149,12 @@ function submit() {
       <p v-if="canWrite && !available && records.data.value?.length">入住以来的日期均已登记。</p>
       <p v-if="!records.data.value?.length">暂无健康日报。</p>
       <ul v-else class="records plain-list">
-        <li v-for="record in records.data.value" :key="record.id">
-          <div class="page-heading"><h3>{{ record.recordDate }}</h3><span v-if="record.abnormal" class="health-abnormal">健康异常</span></div>
+        <li v-for="(record, index) in records.data.value" :key="record.id">
+          <div class="page-heading"><h3>{{ index === 0 ? '最新日报 · ' : '' }}{{ record.recordDate }}</h3><span v-if="record.abnormal" class="health-abnormal">健康异常</span></div>
           <dl class="data-list"><dt>食欲</dt><dd>{{ record.appetiteStatus }}</dd><dt>精神</dt><dd>{{ record.energyStatus }}</dd><dt>排便</dt><dd>{{ record.stoolStatus }}</dd></dl>
           <p v-if="record.note" class="preserve-lines">{{ record.note }}</p>
           <div v-if="record.media.length" class="photo-list">
-            <PrivateMedia v-for="(media, index) in record.media" :key="media.id" :id="media.id"
+            <PrivateMedia v-for="(media, index) in record.media" :key="media.id" :id="media.id" expandable
               :label="(media.mimeType === 'video/mp4' ? '视频 ' : '照片 ') + (index + 1)" />
           </div>
         </li>
@@ -124,3 +162,12 @@ function submit() {
     </ReadState>
   </section>
 </template>
+
+<style scoped>
+.observation { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.observation legend { margin-bottom: .35rem; }
+.observation [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.attachment-draft { padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem; }
+.attachment-draft img, .attachment-draft video { width: 100%; height: 8rem; object-fit: contain; background: var(--tint); }
+.attachment-draft p { overflow-wrap: anywhere; }
+</style>

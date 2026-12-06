@@ -25,17 +25,17 @@ public final class OrderResponses {
                           int nights, int petCount, String nightlyPrice, String totalAmount, OrderStatus status,
                           Instant payDeadlineAt, Instant paidAt, Instant checkedInAt, Instant checkedOutAt, Instant createdAt,
                           String petName, String institutionName, String customerName, Instant confirmationDeadlineAt,
-                          String previousOrderId) {
+                          String previousOrderId, String petPhotoFileId) {
         public static Summary from(FosterOrder order) {
             return from(order, null, null);
         }
 
         public static Summary from(FosterOrder order, String petName, String institutionName) {
-            return from(order, petName, institutionName, null, null, null);
+            return from(order, petName, institutionName, null, null, null, null);
         }
 
         public static Summary from(FosterOrder order, String petName, String institutionName, String customerName,
-                                   LocalDateTime confirmationDeadlineAt, Long previousOrderId) {
+                                   LocalDateTime confirmationDeadlineAt, Long previousOrderId, Long petPhotoFileId) {
             return new Summary(Long.toString(order.id()), order.orderNo(), Long.toString(order.customerAccountId()),
                     Long.toString(order.institutionId()), Long.toString(order.serviceId()), Long.toString(order.petId()),
                     order.serviceNameSnapshot(), order.checkInDate(), order.checkOutDate(), order.stayTimeZone(),
@@ -43,7 +43,8 @@ public final class OrderResponses {
                     order.totalAmount().toPlainString(), order.status(), utc(order.payDeadlineAt()), utc(order.paidAt()),
                     utc(order.checkedInAt()), utc(order.checkedOutAt()), utc(order.createdAt()),
                     petName, institutionName, customerName, utc(confirmationDeadlineAt),
-                    previousOrderId == null ? null : previousOrderId.toString());
+                    previousOrderId == null ? null : previousOrderId.toString(),
+                    petPhotoFileId == null ? null : petPhotoFileId.toString());
         }
     }
 

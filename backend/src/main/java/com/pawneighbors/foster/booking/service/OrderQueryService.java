@@ -49,9 +49,11 @@ public class OrderQueryService {
         this.json = json;
     }
 
-    public PageResult<OrderResponses.Summary> customerList(CurrentActor actor, long page, long size, OrderStatus status, String group) {
+    public PageResult<OrderResponses.Summary> customerList(CurrentActor actor, long page, long size, OrderStatus status,
+            String group, String keyword) {
         actor.requireRole(AccountRole.CUSTOMER);
-        return summaries(orders.listCustomer(new Page<>(page, size), actor.id(), status, group));
+        return summaries(orders.listCustomer(new Page<>(page, size), actor.id(), status, group,
+                keyword == null ? null : keyword.strip()), true);
     }
 
     public PageResult<OrderResponses.Summary> institutionList(CurrentActor actor, long page, long size, OrderStatus status,
@@ -142,7 +144,7 @@ public class OrderQueryService {
                 names == null ? null : names.institutionName(),
                 names == null ? null : names.customerName(),
                 names == null ? null : names.confirmationDeadlineAt(),
-                names == null ? null : names.previousOrderId());
+                names == null ? null : names.previousOrderId(), null);
         String snapshot = orders.careSnapshot(order.id());
         return new OrderResponses.Detail(summary, pet.toResponse(), json.readTree(order.cancellationRuleSnapshot()),
                 history.list(order.id()).stream().map(OrderResponses.TimelineEntry::from).toList(),
@@ -150,6 +152,10 @@ public class OrderQueryService {
     }
 
     private PageResult<OrderResponses.Summary> summaries(IPage<FosterOrder> page) {
+        return summaries(page, false);
+    }
+
+    private PageResult<OrderResponses.Summary> summaries(IPage<FosterOrder> page, boolean includePhoto) {
         var records = page.getRecords();
         var names = namesByOrder(records);
         return new PageResult<>(records.stream().map(order -> {
@@ -159,7 +165,8 @@ public class OrderQueryService {
                             orderNames == null ? null : orderNames.institutionName(),
                             orderNames == null ? null : orderNames.customerName(),
                             orderNames == null ? null : orderNames.confirmationDeadlineAt(),
-                            orderNames == null ? null : orderNames.previousOrderId());
+                            orderNames == null ? null : orderNames.previousOrderId(),
+                            includePhoto && orderNames != null ? orderNames.petPhotoFileId() : null);
                 }).toList(),
                 page.getTotal(), page.getCurrent(), page.getSize());
     }

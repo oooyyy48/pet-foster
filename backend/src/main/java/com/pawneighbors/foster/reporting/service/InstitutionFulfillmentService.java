@@ -44,6 +44,7 @@ public class InstitutionFulfillmentService {
         var now = LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
         var counts = tasks.counts(institution.id(), today, now);
         long total = switch (queue) {
+            case ACCEPT -> counts.awaitingConfirmation();
             case CHECK_IN -> counts.checkIns();
             case DAILY_RECORD -> counts.dailyRecords();
             case CHECK_OUT -> counts.checkOuts();
@@ -52,7 +53,8 @@ public class InstitutionFulfillmentService {
         List<FulfillmentItem> items = total <= offset ? List.of()
                 : tasks.queue(institution.id(), today, now, queue, PAGE_SIZE, offset).stream()
                 .map(row -> new FulfillmentItem(Long.toString(row.id()), row.orderNo(), row.petName(), row.serviceName(),
-                        row.checkIn(), row.checkOut()))
+                        row.checkIn(), row.checkOut(), row.confirmationDeadlineAt() == null ? null
+                                : row.confirmationDeadlineAt().toInstant(ZoneOffset.UTC)))
                 .toList();
         return new InstitutionFulfillment(today, institution.timeZone(), instant, counts, queue,
                 new PageResult<>(items, total, page, PAGE_SIZE));
