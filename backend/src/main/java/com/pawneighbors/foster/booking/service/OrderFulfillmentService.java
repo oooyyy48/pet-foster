@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.booking.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import static com.pawneighbors.foster.booking.service.OrderQueryService.requireOrder;
 
 import com.pawneighbors.foster.account.model.AccountRole;
@@ -82,6 +83,7 @@ public class OrderFulfillmentService {
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'ORDER_EXCEPTIONS')")
     public Summary completeOverdue(CurrentActor actor, long id, String reason, Instant actualCheckoutAt) {
         actor.requireRole(AccountRole.ADMIN);
         var order = requireOrder(orders.lock(id));
@@ -98,6 +100,25 @@ public class OrderFulfillmentService {
                 json.createObjectNode().put("before", order.status().name()).put("after", result.status().name())
                         .put("checkedOutAt", result.checkedOutAt().toString()));
         return result;
+    }
+
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'ORDER_EXCEPTIONS')")
+    @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
+    @Transactional
+    public Summary registerLateArrival(CurrentActor actor, long id, String reason) {
+        var order = requireOrder(orders.lock(id));
+        var now = clock.instant();
+        var today = now.atZone(ZoneId.of(order.stayTimeZone())).toLocalDate();
+        if (order.status() != OrderStatus.CONFIRMED || !today.isAfter(order.checkInDate())
+                || !today.isBefore(order.checkOutDate())) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT);
+        }
+        var actual = LocalDateTime.ofInstant(now.truncatedTo(ChronoUnit.MILLIS), ZoneOffset.UTC);
+        var saved = state.transition(order, OrderStatus.CHECKED_IN, actor, "ADMIN_LATE_CHECK_IN", reason,
+                null, null, actual, null, "平台已补办迟到入住，请查看寄养详情。");
+        audit.append(actor, "ORDER_EXCEPTION_CHECKED_IN", "ORDER", id, reason,
+                json.createObjectNode().put("before", order.status().name()).put("after", saved.status().name()));
+        return Summary.from(saved);
     }
 
     private Summary complete(CurrentActor actor, FosterOrder order, String code, String reason, Instant actualCheckoutAt) {

@@ -262,6 +262,7 @@ class PhaseFiveMySqlTest {
                     Map.of("beforeCheckInRatio", 0.11, "afterCheckInRatio", 0.1, "roundingMode", "HALF_UP"),
                     "reason", "新退款比例"), 200);
 
+            ok("POST", "/orders/" + firstOrder + "/cancel", customer.identity().token(), Map.of(), 200);
             long nextOrder = createOrder(shop, customer, LocalDate.now(SHANGHAI));
             var newOrder = ok("POST", "/institution/orders/" + nextOrder + "/accept", shop.owner().token(), null, 200);
             var before = java.time.Instant.parse(originalOrder.path("payDeadlineAt").asString());

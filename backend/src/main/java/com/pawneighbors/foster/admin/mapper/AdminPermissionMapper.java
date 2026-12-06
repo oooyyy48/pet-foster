@@ -2,6 +2,7 @@ package com.pawneighbors.foster.admin.mapper;
 
 import com.pawneighbors.foster.admin.model.AdminPermission;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
@@ -21,4 +22,7 @@ public interface AdminPermissionMapper {
             ON DUPLICATE KEY UPDATE permission_code = admin_permission.permission_code
             """)
     int grant(long accountId, AdminPermission permission);
+
+    @Delete("DELETE FROM admin_permission WHERE account_id = #{accountId} AND permission_code = #{permission}")
+    int revoke(long accountId, AdminPermission permission);
 }

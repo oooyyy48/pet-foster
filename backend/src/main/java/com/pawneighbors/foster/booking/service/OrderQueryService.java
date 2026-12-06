@@ -49,13 +49,18 @@ public class OrderQueryService {
         this.json = json;
     }
 
-    public PageResult<OrderResponses.Summary> customerList(CurrentActor actor, long page, long size, OrderStatus status) {
+    public PageResult<OrderResponses.Summary> customerList(CurrentActor actor, long page, long size, OrderStatus status, String group) {
         actor.requireRole(AccountRole.CUSTOMER);
-        return summaries(orders.listCustomer(new Page<>(page, size), actor.id(), status));
+        return summaries(orders.listCustomer(new Page<>(page, size), actor.id(), status, group));
     }
 
-    public PageResult<OrderResponses.Summary> institutionList(CurrentActor actor, long page, long size, OrderStatus status) {
-        return summaries(orders.listInstitution(new Page<>(page, size), institutions.getOwned(actor).id(), status));
+    public PageResult<OrderResponses.Summary> institutionList(CurrentActor actor, long page, long size, OrderStatus status,
+            String keyword, java.time.LocalDate from, java.time.LocalDate to, String sort) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+        return summaries(orders.listInstitution(new Page<>(page, size), institutions.getOwned(actor).id(), status,
+                keyword, from, to, sort));
     }
 
     public OrderResponses.Detail adminDetail(CurrentActor actor, long id) {
@@ -134,9 +139,14 @@ public class OrderQueryService {
         var names = namesByOrder(List.of(order)).get(order.id());
         var summary = OrderResponses.Summary.from(order,
                 names == null ? null : names.petName(),
-                names == null ? null : names.institutionName());
+                names == null ? null : names.institutionName(),
+                names == null ? null : names.customerName(),
+                names == null ? null : names.confirmationDeadlineAt(),
+                names == null ? null : names.previousOrderId());
+        String snapshot = orders.careSnapshot(order.id());
         return new OrderResponses.Detail(summary, pet.toResponse(), json.readTree(order.cancellationRuleSnapshot()),
-                history.list(order.id()).stream().map(OrderResponses.TimelineEntry::from).toList());
+                history.list(order.id()).stream().map(OrderResponses.TimelineEntry::from).toList(),
+                snapshot == null ? null : json.readTree(snapshot));
     }
 
     private PageResult<OrderResponses.Summary> summaries(IPage<FosterOrder> page) {
@@ -146,7 +156,10 @@ public class OrderQueryService {
                     var orderNames = names.get(order.id());
                     return OrderResponses.Summary.from(order,
                             orderNames == null ? null : orderNames.petName(),
-                            orderNames == null ? null : orderNames.institutionName());
+                            orderNames == null ? null : orderNames.institutionName(),
+                            orderNames == null ? null : orderNames.customerName(),
+                            orderNames == null ? null : orderNames.confirmationDeadlineAt(),
+                            orderNames == null ? null : orderNames.previousOrderId());
                 }).toList(),
                 page.getTotal(), page.getCurrent(), page.getSize());
     }

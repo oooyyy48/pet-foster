@@ -10,6 +10,8 @@ import com.pawneighbors.foster.account.model.AccountRole;
 import com.pawneighbors.foster.account.model.AccountStatus;
 import com.pawneighbors.foster.account.service.AccountStatusService;
 import com.pawneighbors.foster.account.service.AdminAccountQueryService;
+import com.pawneighbors.foster.admin.model.AdminPermission;
+import com.pawneighbors.foster.admin.service.AdminPermissionService;
 import com.pawneighbors.foster.common.web.ApiResponse;
 import com.pawneighbors.foster.security.principal.CurrentActor;
 import jakarta.validation.Valid;
@@ -17,6 +19,8 @@ import com.pawneighbors.foster.common.web.PageResult;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,12 +37,25 @@ public class AdminAccountController {
     private final AdminAccountQueryService queries;
 
     private final AdminAccountCreationService creation;
+    private final AdminPermissionService permissions;
 
     public AdminAccountController(AccountStatusService accounts, AdminAccountQueryService queries,
-                                  AdminAccountCreationService creation) {
+                                  AdminAccountCreationService creation, AdminPermissionService permissions) {
         this.accounts = accounts;
         this.queries = queries;
         this.creation = creation;
+        this.permissions = permissions;
+    }
+
+    public record OperationPermission(@NotNull Boolean enabled, @NotBlank @Size(max = 1000) String reason) {
+    }
+
+    @PatchMapping("/{id}/operation-permissions/{permission}")
+    public ApiResponse<Void> configurePermission(@AuthenticationPrincipal CurrentActor actor,
+            @PathVariable @Positive long id, @PathVariable AdminPermission permission,
+            @Valid @RequestBody OperationPermission request) {
+        permissions.setOperation(actor, id, permission, request.enabled(), request.reason());
+        return ApiResponse.success(null);
     }
 
     @PostMapping("/administrators")

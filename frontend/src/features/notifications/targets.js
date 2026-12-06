@@ -6,7 +6,9 @@ export function notificationTarget(role, entry) {
   if (!prefix || typeof id !== 'string' || !/^[1-9]\d*$/.test(id)) return null
   switch (entry.resourceType) {
     case 'ORDER':
-      return { name: prefix + '-order', params: { id }, hash: entry.category === 'HEALTH_ABNORMAL' && role === 'CUSTOMER' ? '#health-records' : undefined }
+      return { name: prefix + '-order', params: { id },
+        hash: entry.category === 'ORDER_MESSAGE' ? '#order-conversation'
+          : entry.category === 'HEALTH_ABNORMAL' && role === 'CUSTOMER' ? '#health-records' : undefined }
     case 'COMPLAINT':
       return { name: prefix + '-complaint', params: { id } }
     case 'INSTITUTION_REVIEW':

@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.community.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pawneighbors.foster.account.model.AccountRole;
@@ -115,6 +116,7 @@ public class ComplaintService {
     }
 
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'COMPLAINT_RESOLUTION')")
     public ComplaintResponse.Detail decide(CurrentActor actor, long id, ComplaintRequests.Decision request) {
         actor.requireRole(AccountRole.ADMIN);
         var complaint = lockOpen(id);

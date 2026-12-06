@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.booking.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import static com.pawneighbors.foster.booking.service.OrderQueryService.requireOrder;
 
 import com.pawneighbors.foster.account.model.AccountRole;
@@ -70,6 +71,7 @@ public class OrderRefundService {
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'ORDER_EXCEPTIONS')")
     public RefundResponse applyForNoShow(CurrentActor actor, long orderId, String requestId, String reason) {
         actor.requireRole(AccountRole.ADMIN);
         return applyToOrder(actor, requireOrder(orders.lock(orderId)), new RefundRequests.Apply(requestId, reason, null), true);
@@ -145,6 +147,7 @@ public class OrderRefundService {
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'REFUND_REVIEW')")
     public RefundResponse decide(CurrentActor actor, long id, RefundRequests.Decision request) {
         actor.requireRole(AccountRole.ADMIN);
         var order = requireOrder(orders.lock(refunds.find(id).orderId()));

@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.reporting.controller;
 
+import com.pawneighbors.foster.account.model.AccountRole;
 import com.pawneighbors.foster.common.web.ApiResponse;
 import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.reporting.dto.ReportResponses.InstitutionOption;
@@ -8,6 +9,8 @@ import com.pawneighbors.foster.reporting.dto.ReportResponses.PlatformSnapshot;
 import com.pawneighbors.foster.reporting.dto.ReportResponses.Report;
 import com.pawneighbors.foster.reporting.dto.ReportResponses.ReportEvent;
 import com.pawneighbors.foster.reporting.model.ReportEventType;
+import com.pawneighbors.foster.reporting.mapper.BookingReconciliationMapper.Discrepancies;
+import com.pawneighbors.foster.reporting.service.BookingReconciliationService;
 import com.pawneighbors.foster.reporting.service.ReportCsv;
 import com.pawneighbors.foster.reporting.service.ReportingService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
@@ -31,9 +34,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/dashboard")
 public class AdminDashboardController {
     private final ReportingService reports;
+    private final BookingReconciliationService reconciliation;
 
-    public AdminDashboardController(ReportingService reports) {
+    public AdminDashboardController(ReportingService reports, BookingReconciliationService reconciliation) {
         this.reports = reports;
+        this.reconciliation = reconciliation;
+    }
+
+    @GetMapping("/reconciliation")
+    public ApiResponse<Discrepancies> reconciliation(@AuthenticationPrincipal CurrentActor actor) {
+        actor.requireRole(AccountRole.ADMIN);
+        return ApiResponse.success(reconciliation.inspect());
     }
 
     @GetMapping

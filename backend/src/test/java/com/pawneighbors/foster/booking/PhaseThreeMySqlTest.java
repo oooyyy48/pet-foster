@@ -3,6 +3,7 @@ package com.pawneighbors.foster.booking;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pawneighbors.foster.booking.job.OrderPaymentTimeoutJob;
+import com.pawneighbors.foster.notification.mapper.NotificationOutboxMapper;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -51,7 +52,62 @@ class PhaseThreeMySqlTest {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired OrderPaymentTimeoutJob timeout;
+    @Autowired NotificationOutboxMapper outbox;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    @Test
+    void protectsQuoteAndStayWindowAndConnectsOrderParticipants() throws Exception {
+        var fixture = fixture(3, 3);
+        var customer = fixture.customer();
+        var staff = fixture.institution();
+        var first = createBody(fixture, customer, fixture.start().plusDays(1));
+        first.put("quoteRevision", ok("POST", "/orders/quote", customer.token(), first, 200).path("quoteRevision").asString());
+        db.update("UPDATE service_package SET nightly_price=75 WHERE id=?", fixture.serviceId());
+        assertError("POST", "/orders", customer.token(), first, 409, "QUOTE_CHANGED");
+        assertThat(count("SELECT SUM(reserved) FROM service_capacity_day WHERE service_id=?", fixture.serviceId())).isZero();
+        first.put("quoteRevision", ok("POST", "/orders/quote", customer.token(), first, 200).path("quoteRevision").asString());
+        var order = ok("POST", "/orders", customer.token(), first, 201);
+        String id = order.path("id").asString();
+        assertThat(ok("GET", "/orders/" + id, customer.token(), null, 200).path("careSnapshot").path("petName").asString())
+                .isNotBlank();
+        assertError("POST", "/orders", customer.token(), first.deepCopy().put("requestId", UUID.randomUUID().toString()),
+                409, "PET_STAY_OVERLAP");
+        assertThat(ok("GET", "/institution/orders?keyword=" + order.path("orderNo").asString() + "&sort=PRIORITY",
+                staff.token(), null, 200).path("items").size()).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE resource_id=? AND title='新寄养预约'", id)).isEqualTo(1);
+
+        String messages = "/order-conversations/" + id + "/messages";
+        var message = Map.of("requestId", UUID.randomUUID().toString(), "content", "What should I bring?");
+        var sent = ok("POST", messages, customer.token(), message, 200);
+        assertThat(ok("POST", messages, customer.token(), message, 200).path("id")).isEqualTo(sent.path("id"));
+        assertThat(ok("GET", messages, staff.token(), null, 200).get(0).path("own").asBoolean()).isFalse();
+        assertError("GET", messages, customer().token(), null, 404, "NOT_FOUND");
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE event_key=?", "order:message:" + sent.path("id").asString())).isEqualTo(1);
+
+        db.update("UPDATE foster_order SET confirmation_deadline_at=UTC_TIMESTAMP(3)+INTERVAL 10 MINUTE WHERE id=?", id);
+        outbox.remindUpcomingOrderDeadlines();
+        outbox.remindUpcomingOrderDeadlines();
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE event_key=?", "order:deadline:" + id + ":PENDING_CONFIRMATION"))
+                .isEqualTo(1);
+        db.update("UPDATE foster_order SET confirmation_deadline_at=UTC_TIMESTAMP(3)-INTERVAL 1 MINUTE WHERE id=?", id);
+        assertError("POST", "/institution/orders/" + id + "/accept", staff.token(), null, 409, "CONFIRMATION_EXPIRED");
+        timeout.scan();
+        assertThat(status(id)).isEqualTo("CANCELLED");
+        assertThat(count("SELECT SUM(reserved) FROM service_capacity_day WHERE service_id=?", fixture.serviceId())).isZero();
+
+        var active = ok("POST", "/orders", customer.token(),
+                createBody(fixture, customer, fixture.start().plusDays(1)), 201).path("id").asString();
+        ok("POST", "/institution/orders/" + active + "/accept", staff.token(), null, 200);
+        ok("POST", "/wallet/demo-topups", customer.token(), Map.of("requestId", UUID.randomUUID().toString(), "amount", 100), 200);
+        ok("POST", "/orders/" + active + "/payments/wallet", customer.token(), null, 200);
+        var renewal = createBody(fixture, customer, fixture.start().plusDays(2))
+                .put("checkIn", fixture.start().plusDays(1).toString())
+                .put("previousOrderId", active);
+        var child = ok("POST", "/orders", customer.token(), renewal, 201).path("id").asString();
+        assertThat(ok("GET", "/orders/" + child, customer.token(), null, 200).path("order").path("previousOrderId").asString())
+                .isEqualTo(active);
+        assertThat(ok("GET", "/admin/dashboard/reconciliation", login(ADMIN), null, 200).has("capacityDays")).isTrue();
+    }
 
     @Test
     void quotesAndCreatesFrozenOrderThenPaysAndRefundsExactlyOnce() throws Exception {

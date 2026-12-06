@@ -48,7 +48,8 @@ public class AdminBootstrap implements ApplicationRunner {
         String password = properties.adminPassword();
         validatePassword(password, 1, "BOOTSTRAP_ADMIN_PASSWORD must be non-blank and at most 72 UTF-8 bytes");
         transaction.executeWithoutResult(status -> {
-            if (!accounts.existsForBootstrap(phone)) {
+            boolean created = !accounts.existsForBootstrap(phone);
+            if (created) {
                 validatePassword(password, 12, "BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters when creating an administrator");
                 accounts.insertBootstrapAdmin(phone, passwords.encode(password));
             }
@@ -63,6 +64,11 @@ public class AdminBootstrap implements ApplicationRunner {
             }
             if (properties.grantAssistantMessageRead()) {
                 permissions.grant(admin.getId(), AdminPermission.ASSISTANT_MESSAGE_READ);
+            }
+            if (created) {
+                for (var permission : AdminPermission.values()) {
+                    if (permission != AdminPermission.ASSISTANT_MESSAGE_READ) permissions.grant(admin.getId(), permission);
+                }
             }
         });
     }

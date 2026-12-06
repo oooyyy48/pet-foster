@@ -1,0 +1,6 @@
+INSERT INTO admin_permission (account_id, permission_code)
+SELECT a.id, p.code FROM account a CROSS JOIN (
+    SELECT 'ORDER_EXCEPTIONS' AS code UNION ALL SELECT 'REFUND_REVIEW'
+    UNION ALL SELECT 'INSTITUTION_REVIEW' UNION ALL SELECT 'COMPLAINT_RESOLUTION' UNION ALL SELECT 'WITHDRAWAL_REVIEW'
+) p WHERE a.role = 'ADMIN'
+ON DUPLICATE KEY UPDATE permission_code = admin_permission.permission_code;

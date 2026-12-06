@@ -11,10 +11,12 @@ export const orderStatuses = {
 }
 
 export const timelineReasons = {
+  CONFIRMATION_TIMEOUT: '机构确认超时',
   PAYMENT_TIMEOUT: '支付超时关闭',
   CUSTOMER_CANCELLED: '用户取消',
   PAID: '模拟钱包支付',
   CHECKED_IN: '登记入住',
+  ADMIN_LATE_CHECK_IN: '平台补办迟到入住',
   CHECKED_OUT: '登记离店',
   ADMIN_CHECKED_OUT_OVERDUE: '管理员登记逾期离店',
   ADMIN_CANCELLED_OVERDUE: '管理员关闭逾期订单',

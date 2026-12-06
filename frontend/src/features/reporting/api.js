@@ -4,6 +4,7 @@ const institutionReport = '/institution/reports/orders'
 export const getReport = (params, signal) => http.get(institutionReport, { params, signal })
 export const getInstitutionFulfillment = (params, signal) => http.get('/institution/dashboard/fulfillment', { params, signal })
 export const getPlatformSnapshot = signal => http.get('/admin/dashboard/overview', { signal })
+export const getBookingReconciliation = signal => http.get('/admin/dashboard/reconciliation', { signal })
 export const getPlatformReport = (params, signal) => http.get('/admin/dashboard/report', { params, signal })
 export const getReportInstitutions = (keyword, signal) => http.get('/admin/dashboard/report/institutions', { params: { keyword }, signal })
 export const getReportEvents = (params, signal) => http.get('/admin/dashboard/report/events', { params, signal })

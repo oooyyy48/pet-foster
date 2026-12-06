@@ -28,6 +28,8 @@ const available = computed(() => {
 const canWrite = computed(() => props.institution && ['CHECKED_IN', 'REFUND_PENDING'].includes(props.order.status) && !props.order.checkedOutAt)
 const form = reactive({ recordDate: '', appetiteStatus: '正常', energyStatus: '正常', stoolStatus: '正常', abnormal: false, note: '' })
 const fields = { appetiteStatus: '食欲', energyStatus: '精神', stoolStatus: '排便' }
+const observations = { appetiteStatus: ['正常', '略少', '拒食'], energyStatus: ['正常', '活动减少', '精神差'],
+  stoolStatus: ['正常', '偏软', '未观察到'] }
 const files = ref([])
 let timer
 onMounted(() => { timer = setInterval(() => { now.value = new Date() }, 15000) })
@@ -83,7 +85,10 @@ function submit() {
         <div class="field-grid">
           <label class="form-field">记录日期<input v-model="form.recordDate" type="date" :min="first" :max="today" required /></label>
           <label v-for="(label, key) in fields" :key="key" class="form-field">{{ label }}
-            <input v-model.trim="form[key]" maxlength="32" required />
+            <input v-model.trim="form[key]" :list="'health-observations-' + key" maxlength="32" required />
+            <datalist :id="'health-observations-' + key">
+              <option v-for="value in observations[key]" :key="value" :value="value" />
+            </datalist>
           </label>
           <label class="form-field field-wide">照护备注<textarea v-model="form.note" maxlength="2000" rows="3" /></label>
           <label class="form-field field-wide">照片或视频<input type="file" multiple accept="image/png,image/jpeg,video/mp4" @change="addFiles" /></label>

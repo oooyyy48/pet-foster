@@ -4,6 +4,7 @@ import { ApiError } from '@/shared/api/api-error'
 import { useWrite } from '@/shared/composables/request'
 import { submission } from '@/shared/lib/submission'
 import { offsetDateTimes } from '@/shared/lib/zoned-time'
+import { dateInZone } from '@/shared/lib/fields'
 import WriteState from '@/shared/ui/WriteState.vue'
 import { orderAction } from './api'
 import { exceptions, orderExceptions } from './exceptions'
@@ -11,13 +12,20 @@ import { exceptions, orderExceptions } from './exceptions'
 const props = defineProps({ order: { type: Object, required: true }, now: { type: Number, required: true }, refreshing: Boolean })
 const emit = defineEmits(['changed'])
 const found = computed(() => orderExceptions(props.order, props.now))
-const action = computed(() => {
-  if (found.value.includes('CHECK_OUT_OVERDUE')) return { path: 'check-out', label: '登记实际离店' }
-  if (found.value.includes('CHECK_IN_OVERDUE') && props.order.paidAt) return { path: 'refund-requests', label: '发起退款审核' }
-  if (found.value.length && !props.order.paidAt) return { path: 'cancel', label: '关闭逾期订单' }
-  return null
+const actions = computed(() => {
+  if (found.value.includes('CHECK_OUT_OVERDUE')) return [{ path: 'check-out', label: '登记实际离店' }]
+  if (found.value.includes('CHECK_IN_OVERDUE') && props.order.paidAt) {
+    const choices = [{ path: 'refund-requests', label: '发起退款审核' }]
+    if (props.order.status === 'CONFIRMED' && dateInZone(props.order.timeZone, new Date(props.now)) < props.order.checkOut) {
+      choices.unshift({ path: 'late-check-in', label: '补办迟到入住' })
+    }
+    return choices
+  }
+  if (found.value.length && !props.order.paidAt) return [{ path: 'cancel', label: '关闭逾期订单' }]
+  return []
 })
-const editing = ref(false)
+const editing = ref('')
+const action = computed(() => actions.value.find(item => item.path === editing.value))
 const reason = ref('')
 const checkout = ref('')
 const offset = ref('')
@@ -44,7 +52,7 @@ function submit() {
     try {
       const result = await orderAction('admin', props.order.id, current.path, body, signal)
       if (current.path === 'refund-requests') refundId.value = result.id
-      editing.value = false
+      editing.value = ''
     } finally {
       if (!signal.aborted) emit('changed')
     }
@@ -52,12 +60,15 @@ function submit() {
 }
 </script>
 <template>
-  <section v-if="action || write.notice.value || write.error.value" class="work-section">
+  <section v-if="actions.length || write.notice.value || write.error.value" class="work-section">
     <h2>异常处置</h2>
     <p v-if="found.length">{{ found.map((key) => exceptions[key]).join(' · ') }}</p>
     <WriteState :error="write.error.value" :notice="write.notice.value" />
     <RouterLink v-if="refundId" :to="{ name: 'admin-refund', params: { id: refundId } }">查看退款申请</RouterLink>
-    <button v-if="action && !editing" type="button" class="button button-quiet work-form" :disabled="refreshing" @click="editing = true">{{ action.label }}</button>
+    <div v-if="!action" class="actions work-form">
+      <button v-for="choice in actions" :key="choice.path" type="button" class="button button-quiet" :disabled="refreshing"
+        @click="editing = choice.path">{{ choice.label }}</button>
+    </div>
     <form v-if="action && editing" class="work-form" @submit.prevent="submit">
       <fieldset class="form-reset" :disabled="write.pending.value || refreshing">
         <label class="form-field">处置原因<textarea v-model="reason" rows="3" maxlength="1000" required /></label>
@@ -68,7 +79,7 @@ function submit() {
             <option value="" disabled>请选择</option><option v-for="value in possible" :key="value" :value="value">UTC{{ value.slice(-6) }}</option>
           </select></label>
         </template>
-        <div class="actions work-form"><button class="button button-primary" type="submit">确认{{ action.label }}</button><button class="button button-quiet" type="button" @click="editing = false">返回</button></div>
+        <div class="actions work-form"><button class="button button-primary" type="submit">确认{{ action.label }}</button><button class="button button-quiet" type="button" @click="editing = ''">返回</button></div>
       </fieldset>
     </form>
   </section>

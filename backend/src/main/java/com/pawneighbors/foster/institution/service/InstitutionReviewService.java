@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.institution.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pawneighbors.foster.account.model.AccountRole;
@@ -84,6 +85,7 @@ public class InstitutionReviewService {
     }
 
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'INSTITUTION_REVIEW')")
     public InstitutionReviewResponse decide(CurrentActor actor, long id, ReviewDecisionRequest decision) {
         actor.requireRole(AccountRole.ADMIN);
         var review = find(id);

@@ -36,4 +36,9 @@ public class NotificationDeliveryJob {
             }
         }
     }
+
+    @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
+    public void remindOrderDeadlines() {
+        outbox.remindUpcomingOrderDeadlines();
+    }
 }

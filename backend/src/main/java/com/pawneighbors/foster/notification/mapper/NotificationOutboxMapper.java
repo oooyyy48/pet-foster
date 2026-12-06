@@ -61,6 +61,30 @@ public interface NotificationOutboxMapper {
 
     @Insert("""
             INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
+            VALUES (CONCAT('order:message:', #{messageId}), #{recipient}, 'ORDER_MESSAGE',
+                    '预约收到新消息', '打开预约详情查看对话。', 'ORDER', #{orderId})
+            ON DUPLICATE KEY UPDATE event_key = notification_outbox.event_key
+            """)
+    int notifyOrderMessage(long messageId, long recipient, long orderId);
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
+            SELECT CONCAT('order:deadline:', o.id, ':', o.status),
+              CASE WHEN o.status = 'PENDING_CONFIRMATION' THEN i.owner_account_id ELSE o.customer_account_id END,
+              'ORDER_STATUS',
+              CASE WHEN o.status = 'PENDING_CONFIRMATION' THEN '接单即将截止' ELSE '付款即将截止' END,
+              '预约即将到期，请打开订单查看截止时间并办理。', 'ORDER', o.id
+            FROM foster_order o JOIN institution i ON i.id = o.institution_id
+            WHERE (o.status = 'PENDING_CONFIRMATION' AND o.confirmation_deadline_at > UTC_TIMESTAMP(3)
+                   AND o.confirmation_deadline_at <= UTC_TIMESTAMP(3) + INTERVAL 30 MINUTE)
+               OR (o.status = 'AWAITING_PAYMENT' AND o.pay_deadline_at > UTC_TIMESTAMP(3)
+                   AND o.pay_deadline_at <= UTC_TIMESTAMP(3) + INTERVAL 5 MINUTE)
+            ON DUPLICATE KEY UPDATE event_key = notification_outbox.event_key
+            """)
+    int remindUpcomingOrderDeadlines();
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
             SELECT #{eventKey}, id, 'INSTITUTION_REVIEW', #{title}, #{content}, 'INSTITUTION_REVIEW', #{reviewId}
             FROM account WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id
             """)

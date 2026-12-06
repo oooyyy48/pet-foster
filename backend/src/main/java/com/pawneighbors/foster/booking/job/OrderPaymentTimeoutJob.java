@@ -19,6 +19,13 @@ public class OrderPaymentTimeoutJob {
 
     @Scheduled(fixedDelayString = "${foster.booking.timeout-scan-delay:PT30S}")
     public void scan() {
+        for (long id : orders.expiredConfirmationCandidates()) {
+            try {
+                orders.expireConfirmation(id);
+            } catch (RuntimeException exception) {
+                LOGGER.error("Confirmation timeout processing failed for order {} ({})", id, exception.getClass().getSimpleName());
+            }
+        }
         for (long id : orders.expiredCandidates()) {
             try {
                 orders.expire(id);

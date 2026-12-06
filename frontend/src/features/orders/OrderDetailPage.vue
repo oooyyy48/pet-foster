@@ -17,6 +17,7 @@ import { cents } from '@/shared/lib/money'
 import { getOrder, orderAction } from './api'
 import { orderStatuses, timelineReasons } from './status'
 import OrderSnapshot from './OrderSnapshot.vue'
+import OrderConversation from './OrderConversation.vue'
 import AdminOrderActions from './AdminOrderActions.vue'
 import PetCard from '@/features/customer-profile/PetCard.vue'
 import PetDetailDialog from '@/features/customer-profile/PetDetailDialog.vue'
@@ -170,12 +171,20 @@ function submit() {
   <ReadState :pending="detail.pending.value && !order" :error="detail.error.value" private-resource @retry="detail.reload">
     <template v-if="order">
       <p v-if="quoted && quoted !== order.totalAmount" role="status" class="notice">提交时价格有变化。原报价 <MoneyAmount :value="quoted" />，当前订单金额 <MoneyAmount :value="order.totalAmount" />。</p>
+      <p v-if="order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt" class="notice">
+        机构确认截止 {{ formatTime(order.confirmationDeadlineAt, order.timeZone) }}，到期未接单将自动取消。
+      </p>
+      <p v-if="role === 'institution'">{{ order.petName }} · {{ order.customerName || '客户 #' + order.customerAccountId }}</p>
+      <nav v-if="canShowHealth && role === 'customer'" class="actions" aria-label="预约详情快捷入口">
+        <a class="button button-primary" href="#health-records">查看照护日报</a>
+      </nav>
       <OrderSnapshot :order="order" />
-      <section v-if="pet" class="work-section order-pet-section" aria-labelledby="order-pet-heading">
-        <h2 id="order-pet-heading">寄养宠物</h2>
-        <div class="order-pet-card"><PetCard :pet="pet" @open="petOpen = true" /></div>
-        <PetDetailDialog v-if="petOpen" :pet="pet" @close="petOpen = false" />
-      </section>
+      <nav class="actions work-form" v-if="role === 'customer' && (order.previousOrderId || ['CONFIRMED','CHECKED_IN'].includes(order.status))" aria-label="关联预约">
+        <RouterLink v-if="order.previousOrderId" :to="{ name: 'customer-order', params: { id: order.previousOrderId } }">查看原预约</RouterLink>
+        <RouterLink v-if="['CONFIRMED','CHECKED_IN'].includes(order.status)" class="button button-quiet"
+          :to="{ name: 'customer-booking', params: { serviceId: order.serviceId },
+            query: { previousOrderId: order.id, checkIn: order.checkOut, petId: order.petId } }">申请续住</RouterLink>
+      </nav>
       <dl v-if="role === 'admin'" class="data-list">
         <dt>机构 ID</dt><dd>{{ order.institutionId }}</dd>
         <dt>客户 ID</dt><dd>{{ order.customerAccountId }}</dd>
@@ -225,9 +234,20 @@ function submit() {
           </fieldset>
         </form>
       </section>
+      <HealthRecords v-if="canShowHealth" :key="order.id" :order="order" :institution="role === 'institution'" :refreshing="detail.pending.value" />
+      <OrderConversation v-if="role !== 'admin'" :key="'messages-' + order.id + (route.hash === '#order-conversation')"
+        :id="order.id" :time-zone="order.timeZone" :highlighted="route.hash === '#order-conversation'" />
+      <section v-if="pet" class="work-section order-pet-section" aria-labelledby="order-pet-heading">
+        <h2 id="order-pet-heading">寄养宠物</h2>
+        <dl v-if="detail.data.value.careSnapshot" class="data-list">
+          <dt>预约时的疫苗说明</dt><dd class="preserve-lines">{{ detail.data.value.careSnapshot.vaccinationNotes || '未填写' }}</dd>
+          <dt>预约时的照护要求</dt><dd class="preserve-lines">{{ detail.data.value.careSnapshot.specialCareNotes || '未填写' }}</dd>
+        </dl>
+        <div class="order-pet-card"><PetCard :pet="pet" @open="petOpen = true" /></div>
+        <PetDetailDialog v-if="petOpen" :pet="pet" @close="petOpen = false" />
+      </section>
       <RefundSection v-if="role === 'customer' && order.paidAt" id="order-refunds" :key="order.id" :order="order"
         :refreshing="detail.pending.value" @changed="detail.reload" />
-      <HealthRecords v-if="canShowHealth" :key="order.id" :order="order" :institution="role === 'institution'" :refreshing="detail.pending.value" />
       <OrderReview v-if="role === 'customer' && order.status === 'COMPLETED'" :key="order.id" :order="order" />
       <OrderComplaints v-if="role === 'customer'" id="order-complaints" :key="order.id" :order="order" />
       <section class="work-section">

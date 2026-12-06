@@ -12,6 +12,9 @@ import com.pawneighbors.foster.security.principal.CurrentActor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,8 +41,12 @@ public class InstitutionOrderController {
     public ApiResponse<PageResult<OrderResponses.Summary>> list(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
             @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize,
-            @RequestParam(required = false) OrderStatus status) {
-        return ApiResponse.success(queries.institutionList(actor, page, pageSize, status));
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) @Size(max = 80) String keyword,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to,
+            @RequestParam(defaultValue = "CREATED") @Pattern(regexp = "CREATED|CHECK_IN|PRIORITY") String sort) {
+        return ApiResponse.success(queries.institutionList(actor, page, pageSize, status, keyword, from, to, sort));
     }
 
     @GetMapping("/{id}")

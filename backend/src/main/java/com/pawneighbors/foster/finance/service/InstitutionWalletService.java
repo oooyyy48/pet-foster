@@ -1,5 +1,6 @@
 package com.pawneighbors.foster.finance.service;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import static com.pawneighbors.foster.finance.dto.FinanceResponses.id;
 import static com.pawneighbors.foster.finance.dto.FinanceResponses.time;
 
@@ -96,6 +97,7 @@ public class InstitutionWalletService {
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'WITHDRAWAL_REVIEW')")
     public FinanceResponses.Withdrawal review(CurrentActor actor, long id, Review request) {
         owners.require(actor);
         var candidate = finance.withdrawal(id);

@@ -30,12 +30,16 @@ import com.pawneighbors.foster.security.principal.CurrentActor;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.prepost.PreAuthorize;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,10 +100,19 @@ public class OrderCommandService {
         var existing = orders.findByRequest(actor.id(), request.requestId());
         if (existing != null) {
             if (existing.serviceId() != request.serviceId() || existing.petId() != request.petId()
-                    || !existing.checkInDate().equals(range.checkIn()) || !existing.checkOutDate().equals(range.checkOut())) {
+                    || !existing.checkInDate().equals(range.checkIn()) || !existing.checkOutDate().equals(range.checkOut())
+                    || !Objects.equals(orders.previousOrderId(existing.id()), request.previousOrderId())) {
                 throw new BusinessException(ErrorCode.REQUEST_CONFLICT);
             }
             return Summary.from(existing);
+        }
+        if (request.previousOrderId() != null) {
+            var previous = requireOrder(orders.lockCustomer(request.previousOrderId(), actor.id()));
+            if (previous.serviceId() != request.serviceId() || previous.petId() != request.petId()
+                    || !previous.checkOutDate().equals(range.checkIn())
+                    || !List.of(OrderStatus.CONFIRMED, OrderStatus.CHECKED_IN, OrderStatus.COMPLETED).contains(previous.status())) {
+                throw new BusinessException(ErrorCode.INVALID_RENEWAL);
+            }
         }
         var candidate = publicCatalog.requirePublicPackage(request.serviceId());
         var snapshot = publicCatalog.requirePublicInstitution(candidate.institutionId());
@@ -115,14 +128,31 @@ public class OrderCommandService {
         }
         quotes.checkEligibility(pet.archivedAt() != null, pet.species(), institution, service, range);
         var quote = quotes.calculate(pet.id(), institution, service, range);
+        if (request.quoteRevision() != null && !request.quoteRevision().equals(quote.quoteRevision())) {
+            throw new BusinessException(ErrorCode.QUOTE_CHANGED);
+        }
+        // The customer row is locked before the first consistent read, serializing all their bookings.
+        if (orders.hasOverlappingStay(pet.id(), range.checkIn(), range.checkOut())) {
+            throw new BusinessException(ErrorCode.PET_STAY_OVERLAP);
+        }
         var days = capacity.lockAvailable(service.id(), range);
         orders.insert(new FosterOrder(0, "PF-" + UUID.randomUUID(), actor.id(), institution.id(), service.id(),
                 pet.id(), request.requestId(), range.checkIn(), range.checkOut(), institution.timeZone(), 1,
                 quote.nights(), service.name(), service.nightlyPrice(), new BigDecimal(quote.totalAmount()),
                 quote.cancellationRule().toString(), OrderStatus.PENDING_CONFIRMATION, null, null, null, null, null));
         long orderId = ids.lastInsertId();
+        var endOfCheckInDay = range.checkIn().plusDays(1).atStartOfDay(ZoneId.of(institution.timeZone()))
+                .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        var confirmationDeadline = now().plusHours(2);
+        orders.setConfirmationDeadline(orderId, confirmationDeadline.isBefore(endOfCheckInDay)
+                ? confirmationDeadline : endOfCheckInDay);
+        if (request.previousOrderId() != null) {
+            orders.linkRenewal(orderId, request.previousOrderId());
+        }
+        orders.saveCareSnapshot(orderId, json.createObjectNode().put("petName", pet.name())
+                .put("vaccinationNotes", pet.vaccinationNotes()).put("specialCareNotes", pet.specialCareNotes()).toString());
         capacity.hold(orderId, days);
-        state.created(orderId, actor);
+        state.created(orderId, institution.ownerAccountId(), actor);
         return Summary.from(orders.find(orderId));
     }
 
@@ -134,11 +164,18 @@ public class OrderCommandService {
             return Summary.from(order);
         }
         requireStatus(order, OrderStatus.PENDING_CONFIRMATION);
+        var confirmationDeadline = orders.confirmationDeadline(id);
+        var now = now();
+        if ((confirmationDeadline != null && !now.isBefore(confirmationDeadline))
+                || order.checkInDate().isBefore(now.atOffset(ZoneOffset.UTC)
+                        .atZoneSameInstant(ZoneId.of(order.stayTimeZone())).toLocalDate())) {
+            throw new BusinessException(ErrorCode.CONFIRMATION_EXPIRED);
+        }
         var configured = settings.get(PlatformSettingKey.ORDER_PAYMENT_TIMEOUT_MINUTES);
         if (!configured.isIntegralNumber() || !configured.canConvertToInt() || configured.asInt() <= 0) {
             throw new IllegalStateException("Invalid platform payment timeout");
         }
-        var deadline = now().plusMinutes(configured.asInt());
+        var deadline = now.plusMinutes(configured.asInt());
         return Summary.from(state.transition(order, OrderStatus.AWAITING_PAYMENT, actor, "ACCEPTED", null,
                 deadline, null, null, "机构已接单，请在付款截止前完成支付。"));
     }
@@ -183,6 +220,7 @@ public class OrderCommandService {
         if (!now().isBefore(order.payDeadlineAt())) {
             throw new BusinessException(ErrorCode.PAYMENT_EXPIRED);
         }
+        access.lockActiveOwner(orders.institutionOwner(order.institutionId()));
         var wallet = wallets.lockForPosting(actor.id());
         var paidAt = now();
         if (!paidAt.isBefore(order.payDeadlineAt())) {
@@ -196,6 +234,7 @@ public class OrderCommandService {
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
+    @PreAuthorize("@adminPermissionService.canOperate(#actor, 'ORDER_EXCEPTIONS')")
     public Summary cancelException(CurrentActor actor, long id, String reason) {
         actor.requireRole(AccountRole.ADMIN);
         var order = requireOrder(orders.lock(id));
@@ -212,6 +251,25 @@ public class OrderCommandService {
 
     public List<Long> expiredCandidates() {
         return orders.expired(now(), 100);
+    }
+
+    public List<Long> expiredConfirmationCandidates() {
+        return orders.expiredConfirmations(now());
+    }
+
+    @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
+    @Transactional
+    public boolean expireConfirmation(long id) {
+        var order = orders.lock(id);
+        if (order == null || order.status() != OrderStatus.PENDING_CONFIRMATION) {
+            return false;
+        }
+        var deadline = orders.confirmationDeadline(id);
+        if (deadline == null || now().isBefore(deadline)) {
+            return false;
+        }
+        cancelOrder(order, null, "CONFIRMATION_TIMEOUT", null, "机构未在期限内确认，预约已取消。");
+        return true;
     }
 
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)

@@ -19,6 +19,11 @@ const snapshot = request.data
 const orders = computed(() => request.dataSource.value === query.value ? snapshot.value?.orders : null)
 
 watch(orders, (value) => {
+  if (value && !route.query.queue && query.value.page === 1 && !value.total) {
+    const next = ['CHECK_OUT', 'DAILY_RECORD'].find(key =>
+      snapshot.value.counts[fulfillmentQueues.find(item => item.key === key).count] > 0)
+    if (next) router.replace(fulfillmentLocation(next))
+  }
   if (value && value.page > 1 && !value.items.length) {
     const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
     if (lastPage < value.page) router.replace(fulfillmentLocation(selected.value.key, lastPage))
@@ -46,7 +51,11 @@ function detailLocation(item) {
         <h1>机构工作台</h1>
         <p>查看今天要照护的宠物，直接进入对应预约办理。</p>
       </div>
-      <nav class="actions" aria-label="机构报表与账务">
+      <nav class="actions" aria-label="机构预约与经营">
+        <RouterLink v-if="snapshot" class="button button-primary"
+          :to="{ name: 'institution-orders', query: { status: 'PENDING_CONFIRMATION' } }">
+          待接单 {{ snapshot.counts.awaitingConfirmation }}
+        </RouterLink>
         <RouterLink class="button button-quiet" :to="{ name: 'institution-reports', query: reportQuery }">订单报表</RouterLink>
         <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
       </nav>

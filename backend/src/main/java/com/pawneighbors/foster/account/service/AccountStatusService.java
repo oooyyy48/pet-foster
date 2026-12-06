@@ -6,6 +6,7 @@ import com.pawneighbors.foster.account.model.AccountRole;
 import com.pawneighbors.foster.account.model.AccountStatus;
 import com.pawneighbors.foster.admin.service.AdminAuditService;
 import com.pawneighbors.foster.admin.service.SiteOwnerService;
+import com.pawneighbors.foster.booking.mapper.OrderMapper;
 import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.security.principal.CurrentActor;
@@ -19,12 +20,15 @@ public class AccountStatusService {
     private final AdminAuditService audit;
     private final ObjectMapper json;
     private final SiteOwnerService owners;
+    private final OrderMapper orders;
 
-    public AccountStatusService(AccountMapper accounts, AdminAuditService audit, ObjectMapper json, SiteOwnerService owners) {
+    public AccountStatusService(AccountMapper accounts, AdminAuditService audit, ObjectMapper json, SiteOwnerService owners,
+                                OrderMapper orders) {
         this.accounts = accounts;
         this.audit = audit;
         this.json = json;
         this.owners = owners;
+        this.orders = orders;
     }
 
     @Transactional
@@ -38,6 +42,10 @@ public class AccountStatusService {
             throw new BusinessException(ErrorCode.ACCOUNT_STATUS_CONFLICT);
         }
         if (target.getStatus() != request.status()) {
+            if (request.status() == AccountStatus.DISABLED && target.getRole() == AccountRole.INSTITUTION
+                    && orders.hasPaidOrdersRequiringCare(accountId)) {
+                throw new BusinessException(ErrorCode.INSTITUTION_HAS_ACTIVE_STAYS);
+            }
             accounts.updateStatus(accountId, request.status());
             var change = json.createObjectNode().put("before", target.getStatus().name())
                     .put("after", request.status().name());

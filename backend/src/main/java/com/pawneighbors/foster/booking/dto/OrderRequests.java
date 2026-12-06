@@ -22,7 +22,8 @@ public final class OrderRequests {
 
     public record Create(@NotNull @Positive Long serviceId, @NotNull @Positive Long petId,
                          @NotNull LocalDate checkIn, @NotNull LocalDate checkOut,
-                         @NotBlank @Pattern(regexp = RequestKeys.FORMAT) String requestId) {
+                         @NotBlank @Pattern(regexp = RequestKeys.FORMAT) String requestId,
+                         @Pattern(regexp = "[0-9a-f]{64}") String quoteRevision, @Positive Long previousOrderId) {
         public Quote quote() {
             return new Quote(serviceId, petId, checkIn, checkOut);
         }

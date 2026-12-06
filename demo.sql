@@ -37,7 +37,11 @@ JOIN demo_account_input AS i ON i.phone = a.phone AND i.role = a.role
 WHERE CAST(a.password_hash AS BINARY) = CAST(i.password_hash AS BINARY) AND a.status = 'ACTIVE';
 
 INSERT INTO admin_permission (account_id, permission_code)
-SELECT @demo_admin_id, 'ASSISTANT_MESSAGE_READ' WHERE @demo_admin_id IS NOT NULL
+SELECT @demo_admin_id, permissions.code
+FROM (SELECT 'ASSISTANT_MESSAGE_READ' AS code UNION ALL SELECT 'ORDER_EXCEPTIONS'
+      UNION ALL SELECT 'REFUND_REVIEW' UNION ALL SELECT 'INSTITUTION_REVIEW'
+      UNION ALL SELECT 'COMPLAINT_RESOLUTION' UNION ALL SELECT 'WITHDRAWAL_REVIEW') permissions
+WHERE @demo_admin_id IS NOT NULL
 ON DUPLICATE KEY UPDATE permission_code = admin_permission.permission_code;
 
 INSERT INTO customer_profile (account_id)

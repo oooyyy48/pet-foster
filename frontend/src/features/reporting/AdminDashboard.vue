@@ -13,7 +13,7 @@ import WriteState from '@/shared/ui/WriteState.vue'
 import AdminDashboardQueue from './AdminDashboardQueue.vue'
 import AdminReportDrilldown from './AdminReportDrilldown.vue'
 import AdminReportScope from './AdminReportScope.vue'
-import { exportPlatformReport, getPlatformReport, getPlatformSnapshot } from './api'
+import { exportPlatformReport, getBookingReconciliation, getPlatformReport, getPlatformSnapshot } from './api'
 import { comparisonChange, reportFilename, reportMetrics } from './metrics'
 import './admin-dashboard.css'
 
@@ -41,13 +41,19 @@ const filter = computed(() => {
   return { ...scope, days: days === '30' ? 30 : 7 }
 })
 const snapshot = useRead(ref(null), (_, signal) => getPlatformSnapshot(signal), { keepDataOnReload: true })
+const reconciliation = useRead(ref(null), (_, signal) => getBookingReconciliation(signal), { keepDataOnReload: true })
+const checks = {
+  capacityDays: '容量不符', customerWallets: '用户钱包余额不符', missingPayments: '支付流水缺失或不符',
+  missingRefunds: '退款流水缺失或不符', settlementAmounts: '结算金额不符', missingSettlements: '应结算但无记录',
+  overdueConfirmations: '超期待接单', queuedNotifications: '通知待投递', retriedNotifications: '通知重试中',
+}
 const trend = useRead(filter, (value, signal) => getPlatformReport(value, signal), { keepDataOnReload: true, keepDataOnChange: true })
 const overview = computed(() => snapshot.data.value?.overview)
 const report = trend.data
 const staleFilter = computed(() => !!report.value && trend.dataSource.value !== filter.value)
 const scopeLabel = computed(() => (!staleFilter.value && report.value?.institution?.name)
   || (filter.value.institutionId ? `机构 ID ${filter.value.institutionId}` : '全部机构'))
-const refreshing = computed(() => snapshot.pending.value || trend.pending.value)
+const refreshing = computed(() => snapshot.pending.value || trend.pending.value || reconciliation.pending.value)
 
 const accounts = [
   ['customers', '用户账号', { role: 'CUSTOMER' }],
@@ -89,6 +95,7 @@ watch([() => filter.value.from, () => filter.value.to, () => filter.value.days],
 
 function refresh() {
   if (refreshing.value) return
+  reconciliation.reload()
   snapshot.reload()
   trend.reload()
 }
@@ -161,6 +168,19 @@ function downloadCsv() {
 
     <AdminDashboardQueue :snapshot="snapshot.data.value" :pending="snapshot.pending.value"
       :error="snapshot.error.value" @retry="snapshot.reload" />
+
+    <details class="work-section">
+      <summary>预约对账与投递状态</summary>
+      <ReadState :pending="reconciliation.pending.value" :error="reconciliation.error.value" @retry="reconciliation.reload">
+        <dl v-if="reconciliation.data.value" class="data-list">
+          <template v-for="(label, key) in checks" :key="key">
+            <dt>{{ label }}</dt><dd :class="{ 'field-error': reconciliation.data.value[key] > 0 }">{{ reconciliation.data.value[key] }}</dd>
+          </template>
+          <dt>最早待投递通知</dt>
+          <dd>{{ reconciliation.data.value.oldestQueuedNotificationSeconds == null ? '无积压' : reconciliation.data.value.oldestQueuedNotificationSeconds + ' 秒前' }}</dd>
+        </dl>
+      </ReadState>
+    </details>
 
     <section class="admin-dash-trend" aria-labelledby="dash-trend-title">
       <header class="admin-dash-section-head">

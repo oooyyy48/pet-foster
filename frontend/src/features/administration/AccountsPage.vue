@@ -10,7 +10,7 @@ import PageLinks from '@/shared/ui/PageLinks.vue'
 import ReadState from '@/shared/ui/ReadState.vue'
 import WriteState from '@/shared/ui/WriteState.vue'
 import StatusBlock from '@/shared/ui/StatusBlock.vue'
-import { createAdmin, listAccounts, updateAccount } from './api'
+import { createAdmin, listAccounts, setOperationPermission, updateAccount } from './api'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,12 +31,32 @@ const blankAdmin = () => ({ phone: '', nickname: '', password: '', reason: '' })
 const adminForm = reactive(blankAdmin())
 const selected = ref(null)
 const reason = ref('')
+const permission = useWrite()
+const permissionTarget = ref(null)
+const permissionForm = reactive({ code: 'ORDER_EXCEPTIONS', enabled: true, reason: '' })
+const scopes = { ORDER_EXCEPTIONS: '异常订单处置', REFUND_REVIEW: '退款审核', INSTITUTION_REVIEW: '机构审核',
+  COMPLAINT_RESOLUTION: '投诉仲裁', WITHDRAWAL_REVIEW: '提现审核' }
+function choosePermission(account) {
+  permissionTarget.value = account
+  Object.assign(permissionForm, { code: 'ORDER_EXCEPTIONS', enabled: true, reason: '' })
+  permission.error.value = null
+  permission.notice.value = ''
+  selected.value = null
+}
+function submitPermission() {
+  return permission.run(async (signal) => {
+    await setOperationPermission(permissionTarget.value.id, permissionForm.code,
+      { enabled: permissionForm.enabled, reason: permissionForm.reason }, signal)
+    permissionTarget.value = null
+  }, '审批权限已更新。')
+}
 watch(filters, (value) => Object.assign(draft, value))
 function toPage(page, filters = draft) {
   return { query: { keyword: filters.keyword || undefined, role: filters.role || undefined, status: filters.status || undefined, page: page > 1 ? page : undefined } }
 }
 function search() {
   selected.value = null
+  permissionTarget.value = null
   const target = toPage(1)
   if (router.resolve(target).fullPath === route.fullPath) accounts.reload()
   else router.push(target)
@@ -53,6 +73,7 @@ function submitAdmin() {
   }, '管理员账号已创建。')
 }
 function choose(account) {
+  permissionTarget.value = null
   selected.value = account
   reason.value = ''
   write.error.value = null
@@ -99,6 +120,22 @@ function submit() {
     <button class="button button-primary" type="submit" :disabled="write.pending.value">筛选账号</button>
   </form>
   <WriteState :error="write.error.value" :notice="write.notice.value" />
+  <WriteState :error="permission.error.value" :notice="permission.notice.value" />
+  <form v-if="permissionTarget" class="work-section work-form" @submit.prevent="submitPermission">
+    <h2>编辑审批权限 · {{ permissionTarget.nickname || permissionTarget.phone }}</h2>
+    <fieldset class="form-reset" :disabled="permission.pending.value">
+      <div class="field-grid">
+        <label class="form-field">权限<select v-model="permissionForm.code">
+          <option v-for="(label, code) in scopes" :key="code" :value="code">{{ label }}</option>
+        </select></label>
+        <label class="form-field">变更<select v-model="permissionForm.enabled">
+          <option :value="true">授予</option><option :value="false">撤销</option>
+        </select></label>
+      </div>
+      <label class="form-field">原因<textarea v-model.trim="permissionForm.reason" rows="2" maxlength="1000" required /></label>
+      <div class="actions work-form"><button class="button button-primary" type="submit">保存</button><button class="button button-quiet" type="button" @click="permissionTarget = null">取消</button></div>
+    </fieldset>
+  </form>
   <section v-if="selected" class="work-section">
     <h2>{{ selected.status === 'ACTIVE' ? '停用账号' : '启用账号' }}</h2>
     <p>{{ selected.nickname || selected.phone }} · {{ selected.phone }}</p>
@@ -120,7 +157,10 @@ function submit() {
           <th scope="row">{{ item.nickname || item.phone }}<p v-if="item.nickname">{{ item.phone }}</p></th>
           <td>{{ roleName[item.role] }}</td><td>{{ states[item.status] }}</td>
           <td>{{ formatTime(item.lastLoginAt, 'Asia/Shanghai') || '尚未登录' }}</td>
-          <td><span v-if="item.role === 'ADMIN' && (!session.account?.siteOwner || item.id === session.account?.id)">{{ item.id === session.account?.id ? '当前账号' : '—' }}</span><button v-else type="button" class="button button-quiet" :disabled="write.pending.value" @click="choose(item)">{{ item.status === 'ACTIVE' ? '停用' : '启用' }}</button></td>
+          <td><span v-if="item.role === 'ADMIN' && (!session.account?.siteOwner || item.id === session.account?.id)">{{ item.id === session.account?.id ? '当前账号' : '—' }}</span><button v-else type="button" class="button button-quiet" :disabled="write.pending.value" @click="choose(item)">{{ item.status === 'ACTIVE' ? '停用' : '启用' }}</button>
+            <button v-if="item.role === 'ADMIN' && session.account?.siteOwner && item.id !== session.account?.id"
+              type="button" class="button button-quiet" @click="choosePermission(item)">审批权限</button>
+          </td>
         </tr></tbody>
       </table>
     </div>

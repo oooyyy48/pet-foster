@@ -15,6 +15,10 @@ import com.pawneighbors.foster.institution.entity.ServicePackageEntity;
 import com.pawneighbors.foster.institution.service.InstitutionSearchService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -66,10 +70,23 @@ public class OrderQuoteService {
         var rule = service.cancellationRuleOverride() == null
                 ? settings.get(PlatformSettingKey.DEFAULT_CANCELLATION_RULE)
                 : json.readTree(service.cancellationRuleOverride());
-        CancellationRule.from(rule);
+        var terms = CancellationRule.from(rule);
         var total = Money.positive(service.nightlyPrice().multiply(BigDecimal.valueOf(range.nights())));
+        var revision = json.writeValueAsString(java.util.List.of(institution.id(), service.id(), petId,
+                range.checkIn().toString(), range.checkOut().toString(), institution.timeZone(), total.toPlainString(),
+                terms.version(), terms.beforeCheckInRatio().stripTrailingZeros().toPlainString(),
+                terms.afterCheckInRatio().stripTrailingZeros().toPlainString(), terms.roundingMode().name()));
         return new OrderResponses.Quote(Long.toString(institution.id()), Long.toString(service.id()), Long.toString(petId),
                 service.name(), range.checkIn(), range.checkOut(), institution.timeZone(), (int) range.nights(), 1,
-                service.nightlyPrice().toPlainString(), total.toPlainString(), "CNY", rule);
+                service.nightlyPrice().toPlainString(), total.toPlainString(), "CNY", rule, digest(revision));
+    }
+
+    private static String digest(String revision) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(revision.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 }

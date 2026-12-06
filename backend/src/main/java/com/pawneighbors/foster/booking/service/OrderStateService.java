@@ -30,8 +30,9 @@ public class OrderStateService {
         this.outbox = outbox;
     }
 
-    public void created(long orderId, CurrentActor actor) {
+    public void created(long orderId, long institutionOwnerId, CurrentActor actor) {
         history.insert(orderId, null, OrderStatus.PENDING_CONFIRMATION, actor.role().name(), actor.id(), "CREATED", null);
+        outbox.orderChanged(ids.lastInsertId(), institutionOwnerId, orderId, "新寄养预约", "有新的寄养预约等待确认。");
     }
 
     public FosterOrder transition(FosterOrder order, OrderStatus next, CurrentActor actor, String reasonCode,
@@ -48,8 +49,21 @@ public class OrderStateService {
         }
         history.insert(order.id(), order.status(), next, actor == null ? "SYSTEM" : actor.role().name(),
                 actor == null ? null : actor.id(), reasonCode, reason);
+        long eventId = ids.lastInsertId();
         if (notification != null) {
-            outbox.orderChanged(ids.lastInsertId(), order.customerAccountId(), order.id(), "订单状态更新", notification);
+            outbox.orderChanged(eventId, order.customerAccountId(), order.id(), "订单状态更新", notification);
+        }
+        var institutionNotice = switch (reasonCode) {
+            case "PAID" -> "用户已完成支付，请准备寄养。";
+            case "CUSTOMER_CANCELLED", "PAYMENT_TIMEOUT", "CONFIRMATION_TIMEOUT", "ADMIN_CANCELLED_OVERDUE" -> "预约已取消，请查看预约详情。";
+            case "REFUND_REQUESTED", "ADMIN_REFUND_REQUESTED_OVERDUE" -> "预约进入退款审核，请关注处理进度。";
+            case "REFUND_APPROVED", "REFUND_REJECTED" -> "退款审核已结束，请查看预约详情。";
+            case "ADMIN_LATE_CHECK_IN", "ADMIN_CHECKED_OUT_OVERDUE" -> "平台已补办寄养登记，请查看预约详情。";
+            default -> null;
+        };
+        if (institutionNotice != null) {
+            long recipient = orders.institutionOwner(order.institutionId());
+            outbox.orderChanged(eventId, recipient, order.id(), "寄养预约更新", institutionNotice);
         }
         return orders.find(order.id());
     }

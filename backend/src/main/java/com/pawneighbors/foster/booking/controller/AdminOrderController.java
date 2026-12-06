@@ -74,4 +74,10 @@ public class AdminOrderController {
             @PathVariable @Positive long id, @Valid @RequestBody AdminOrderRequests.Checkout request) {
         return ApiResponse.success(fulfillment.completeOverdue(actor, id, request.reason(), request.actualCheckoutAt()));
     }
+
+    @PostMapping("/{id}/late-check-in")
+    public ApiResponse<OrderResponses.Summary> lateCheckIn(@AuthenticationPrincipal CurrentActor actor,
+            @PathVariable @Positive long id, @Valid @RequestBody AdminOrderRequests.Action request) {
+        return ApiResponse.success(fulfillment.registerLateArrival(actor, id, request.reason()));
+    }
 }

@@ -10,7 +10,7 @@ defineProps({ order: { type: Object, required: true } })
   <div class="order-summary work-section">
     <div class="page-heading">
       <div><h2>{{ order.serviceName }}</h2><p class="order-reference">{{ order.orderNo }}</p></div>
-      <span class="order-status">{{ orderStatuses[order.status] || order.status }}</span>
+      <span class="order-status" :data-status="order.status">{{ orderStatuses[order.status] || order.status }}</span>
     </div>
     <dl class="data-list">
       <dt>寄养日期</dt><dd>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.timeZone }}</dd>
