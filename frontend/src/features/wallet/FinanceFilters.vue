@@ -1,14 +1,24 @@
 <script setup>
-import { useId } from 'vue'
-import { CalendarDays, Building2 } from 'lucide-vue-next'
+import { computed, useId } from 'vue'
+import { CalendarDays, Building2, Filter, RotateCcw } from 'lucide-vue-next'
+import FinanceSelect from './FinanceSelect.vue'
+import './finance.css'
 
-defineProps({
+const props = defineProps({
   draft: { type: Object, required: true },
   institutions: { type: Array, default: null },
   statusOptions: { type: Object, default: null },
 })
 defineEmits(['apply', 'reset', 'change'])
 const id = useId()
+const institutionOptions = computed(() => [
+  { value: '', label: '全部机构' },
+  ...(props.institutions || []).map((item) => ({ value: String(item.id), label: item.name })),
+])
+const statusList = computed(() => [
+  { value: '', label: '全部状态' },
+  ...Object.entries(props.statusOptions || {}).map(([value, label]) => ({ value, label })),
+])
 </script>
 
 <template>
@@ -19,19 +29,17 @@ const id = useId()
     <label class="form-field"><span><CalendarDays :size="15" aria-hidden="true" /> 结束日期</span>
       <input :value="draft.to" type="date" :min="draft.from || undefined" @input="$emit('change', 'to', $event.target.value)" />
     </label>
-    <label v-if="institutions" class="form-field"><span :id="id + '-institution'"><Building2 :size="15" aria-hidden="true" /> 机构</span>
-      <select :aria-labelledby="id + '-institution'" :value="draft.institutionId" @change="$emit('change', 'institutionId', $event.target.value)"><option value="">全部机构</option>
-        <option v-for="item in institutions" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
-    </label>
-    <label v-if="statusOptions" class="form-field"><span :id="id + '-status'">状态</span>
-      <select :aria-labelledby="id + '-status'" :value="draft.status" @change="$emit('change', 'status', $event.target.value)"><option value="">全部状态</option>
-        <option v-for="(label, value) in statusOptions" :key="value" :value="value">{{ label }}</option>
-      </select>
-    </label>
+    <div v-if="institutions" class="form-field"><span :id="id + '-institution'"><Building2 :size="15" aria-hidden="true" /> 机构</span>
+      <FinanceSelect :labelledby="id + '-institution'" :model-value="String(draft.institutionId ?? '')" :options="institutionOptions"
+        @update:model-value="$emit('change', 'institutionId', $event)" />
+    </div>
+    <div v-if="statusOptions" class="form-field"><span :id="id + '-status'">状态</span>
+      <FinanceSelect :labelledby="id + '-status'" :model-value="String(draft.status ?? '')" :options="statusList"
+        @update:model-value="$emit('change', 'status', $event)" />
+    </div>
     <div class="finance-actions">
-      <button class="button button-primary" type="submit">筛选</button>
-      <button class="button button-quiet" type="button" @click="$emit('reset')">重置</button>
+      <button class="button button-primary finance-inline" type="submit"><Filter :size="15" aria-hidden="true" /> 筛选</button>
+      <button class="button button-quiet finance-inline" type="button" @click="$emit('reset')"><RotateCcw :size="15" aria-hidden="true" /> 重置</button>
     </div>
   </form>
 </template>

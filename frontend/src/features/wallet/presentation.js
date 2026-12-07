@@ -2,9 +2,9 @@ import { ArrowDownLeft, ArrowUpRight, Building2, CircleDollarSign, Clock3, Credi
 
 export const icons = { Building2, Clock3, Wallet }
 export const topupMethods = [
-  { value: 'WECHAT', label: '模拟微信', icon: MessageCircle },
-  { value: 'ALIPAY', label: '模拟支付宝', icon: Smartphone },
-  { value: 'BANK_CARD', label: '模拟银行卡', icon: CreditCard },
+  { value: 'WECHAT', label: '模拟微信', hint: '扫码快捷支付', icon: MessageCircle },
+  { value: 'ALIPAY', label: '模拟支付宝', hint: '账户余额 / 花呗', icon: Smartphone },
+  { value: 'BANK_CARD', label: '模拟银行卡', hint: '储蓄卡 / 信用卡', icon: CreditCard },
 ]
 export const transactionTypes = {
   DEMO_TOPUP: { label: '模拟充值', icon: ArrowDownLeft },
