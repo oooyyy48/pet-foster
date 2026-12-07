@@ -2,9 +2,16 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.pawneighbors.foster.institution.mapper.InstitutionSearchMapper">
     <select id="search" resultType="com.pawneighbors.foster.institution.entity.InstitutionSearchRow">
-        SELECT matching.*
+        SELECT matching.*,
+               (SELECT m.file_id FROM institution_media m
+                JOIN media_file f ON f.id = m.file_id
+                JOIN institution ci ON ci.id = m.institution_id
+                WHERE m.institution_id = matching.id AND f.purpose = 'INSTITUTION_ENVIRONMENT'
+                  AND f.status = 'READY' AND f.uploaded_by = ci.owner_account_id
+                ORDER BY m.sort_order, m.id LIMIT 1) AS cover_file_id
         FROM (
-            SELECT i.id, i.name, i.city_code, i.address, i.longitude, i.latitude, i.rating_avg, i.rating_count,
+            SELECT i.id, i.name, LEFT(i.description, 160) AS summary, i.city_code, i.address,
+                   i.longitude, i.latitude, i.rating_avg, i.rating_count,
                    MIN(s.nightly_price) AS min_nightly_price,
                    <choose>
                        <when test="query.longitude != null">
@@ -41,7 +48,7 @@
                 AND i.time_zone NOT IN
                 <foreach collection="excludedZones" item="zone" open="(" separator="," close=")">#{zone}</foreach>
             </if>
-            GROUP BY i.id, i.name, i.city_code, i.address, i.longitude, i.latitude, i.rating_avg, i.rating_count
+            GROUP BY i.id, i.name, i.description, i.city_code, i.address, i.longitude, i.latitude, i.rating_avg, i.rating_count
         ) matching
         <if test="query.radiusKm != null">WHERE matching.distance_km &lt;= #{query.radiusKm}</if>
         ORDER BY

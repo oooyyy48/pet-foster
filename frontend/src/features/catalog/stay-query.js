@@ -28,3 +28,34 @@ export function setCoordinates(draft, position) {
   draft.longitude = position.coords.longitude.toFixed(6)
   draft.latitude = position.coords.latitude.toFixed(6)
 }
+
+export const sortOptions = [
+  { value: 'RATING', label: '评分优先' },
+  { value: 'PRICE', label: '价格优先' },
+  { value: 'DISTANCE', label: '距离优先' },
+]
+
+export const ratingOptions = [
+  { value: '', label: '不限' },
+  { value: '3', label: '3 分以上' },
+  { value: '4', label: '4 分以上' },
+  { value: '4.5', label: '4.5 分以上' },
+]
+
+const speciesLabels = { CAT: '猫', DOG: '狗', OTHER: '其他' }
+
+// Applied filters shown as removable chips above the results; each entry lists the keys it clears.
+export function activeFilters(filters) {
+  const chips = []
+  const add = (label, ...keys) => chips.push({ key: keys[0], label, keys })
+  if (filters.keyword) add('“' + filters.keyword + '”', 'keyword')
+  if (filters.cityCode) add('城市 ' + filters.cityCode, 'cityCode')
+  if (filters.petSpecies) add(speciesLabels[filters.petSpecies] || filters.petSpecies, 'petSpecies')
+  if (filters.checkIn || filters.checkOut) add((filters.checkIn || '?') + ' 至 ' + (filters.checkOut || '?'), 'checkIn', 'checkOut')
+  if (filters.minPrice && filters.maxPrice) add('¥' + filters.minPrice + '–' + filters.maxPrice + ' / 晚', 'minPrice', 'maxPrice')
+  else if (filters.minPrice) add('¥' + filters.minPrice + ' 起 / 晚', 'minPrice')
+  else if (filters.maxPrice) add('¥' + filters.maxPrice + ' 以内 / 晚', 'maxPrice')
+  if (filters.minRating) add(filters.minRating + ' 分以上', 'minRating')
+  if (filters.radiusKm) add(filters.radiusKm + ' 公里内', 'radiusKm')
+  return chips
+}

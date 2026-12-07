@@ -35,11 +35,9 @@ textarea { width: 100%; resize: vertical; }
 .table-wrap caption { text-align: left; font-weight: 700; margin-bottom: .5rem; }
 .table-wrap th, .table-wrap td { text-align: left; border-bottom: 1px solid var(--line); padding: .55rem .6rem; }
 .table-wrap thead { background: var(--tint); }
-.catalog-filter { max-width: 55rem; }
 .location-fields { margin-block: 1rem; }
 .location-fields summary { cursor: pointer; color: var(--accent); font-weight: 650; }
 .location-fields .field-grid, .location-fields .button { margin-top: .65rem; }
-.catalog-list h3 { margin: 0; font-size: 1.12rem; }
 .result-count { color: var(--muted); font-size: 1rem; font-weight: 400; }
 .catalog-map { margin-block: 1rem; }
 .map-canvas { height: clamp(16rem, 48vw, 27rem); margin-bottom: .65rem; border-radius: var(--radius); background: var(--tint); }

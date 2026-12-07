@@ -143,6 +143,8 @@ class PhaseTwoMySqlTest {
                 null, null, 200);
         assertThat(result.path("total").asLong()).isEqualTo(1);
         assertThat(result.path("items").get(0).path("id").asString()).isEqualTo(institutionId);
+        assertThat(result.path("items").get(0).path("coverImage").asString()).isEqualTo("/api/v1" + imageUrl);
+        assertThat(result.path("items").get(0).path("summary").asString()).isNotBlank();
         var availability = send("GET", "/services/" + cats + "/availability?" + dateQuery.substring(1), null, null, 200);
         assertThat(availability.path("bookable").asBoolean()).isTrue();
         assertThat(availability.path("available").asInt()).isEqualTo(1);
