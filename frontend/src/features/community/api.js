@@ -5,6 +5,19 @@ export const listFavorites = (page, signal, pageSize) => http.get(favorites, { p
 export const addFavorite = (id, signal) => http.put(favorites + '/' + id, undefined, { signal })
 export const removeFavorite = (id, signal) => http.delete(favorites + '/' + id, { signal })
 
+// Favorites are a short personal list; load every page once so filters, sorting and the summary stay accurate.
+export async function listAllFavorites(signal) {
+  const items = []
+  let total = 0
+  for (let page = 1; page <= 10; page++) {
+    const result = await listFavorites(page, signal, 100)
+    items.push(...result.items)
+    total = result.total
+    if (result.items.length < result.pageSize || items.length >= total) break
+  }
+  return { items, total, truncated: items.length < total }
+}
+
 const reviewPath = (id) => '/orders/' + id + '/reviews'
 export const orderReview = (id, signal) => http.get(reviewPath(id), { signal })
 export const createReview = (id, data, signal) => http.post(reviewPath(id), data, { signal })
