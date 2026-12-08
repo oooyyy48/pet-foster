@@ -1,5 +1,5 @@
 <script setup>
-import { days } from './fields'
+import HoursFields from './HoursFields.vue'
 import LocationFields from './LocationFields.vue'
 
 const form = defineModel({ type: Object, required: true })
@@ -17,13 +17,6 @@ defineProps({ approved: Boolean })
   </div>
   <fieldset class="hours-fields">
     <legend>营业时间</legend>
-    <div class="hours-row" v-for="([day, label]) in days" :key="day">
-      <span>{{ label }}</span>
-      <label><input v-model="form.hours[day].open" type="checkbox" :aria-label="label + '营业'" /> 营业</label>
-      <template v-if="form.hours[day].open">
-        <input v-model="form.hours[day].from" required type="time" :aria-label="label + '开始营业'" />
-        <input v-model="form.hours[day].to" required inputmode="numeric" pattern="(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)" :aria-label="label + '结束营业'" placeholder="18:00" />
-      </template>
-    </div>
+    <HoursFields v-model="form.hours" />
   </fieldset>
 </template>

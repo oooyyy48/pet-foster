@@ -13,10 +13,8 @@ textarea, select {
   border: 1px solid #a29988; border-radius: 7px; padding: .5rem .75rem; min-height: 44px;
 }
 textarea { width: 100%; resize: vertical; }
-.hours-fields { border: 1px solid var(--line); border-radius: 8px; margin: 1.2rem 0 0; max-width: 52rem; }
-.hours-fields legend { font-weight: 650; }
-.hours-row { display: grid; grid-template-columns: 3.1rem 5rem minmax(5rem, 9rem) minmax(4rem, 7rem); align-items: center; gap: .4rem; min-height: 48px; }
-.hours-row input:not([type="checkbox"]) { min-height: 36px; padding: .35rem; }
+.hours-fields { border: 1px solid var(--line); border-radius: 8px; margin: 1.2rem 0 0; padding: .6rem 1rem 1rem; max-width: 52rem; }
+.hours-fields legend { padding-inline: .35rem; font-weight: 650; }
 .plain-list { padding: 0; list-style: none; }
 .records > li { padding: 1rem 0; border-bottom: 1px solid var(--line); }
 .records h2, .records h3 { margin: 0; font-size: 1.14rem; }
@@ -69,5 +67,4 @@ textarea { width: 100%; resize: vertical; }
 .report-chart-controls [aria-pressed="true"] { background: var(--accent-soft); }
 @media (max-width: 540px) {
   .field-grid { grid-template-columns: minmax(0, 1fr); }
-  .hours-row { grid-template-columns: 2.2rem 4rem minmax(0, 1fr) minmax(0, 1fr); }
 }

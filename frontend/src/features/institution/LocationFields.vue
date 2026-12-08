@@ -5,7 +5,7 @@ import { GCJ02, locationPoint } from '@/shared/maps/amap'
 import { locationKey, validLocation } from './profile-form'
 
 const form = defineModel({ type: Object, required: true })
-const props = defineProps({ readonly: Boolean })
+const props = defineProps({ readonly: Boolean, plain: Boolean })
 const LocationPicker = defineAsyncComponent(() => import('./LocationPicker.vue'))
 const pickerOpen = ref(false)
 const pickerTrigger = ref(null)
@@ -31,7 +31,7 @@ function applySelection(location) {
 </script>
 
 <template>
-  <fieldset class="location-fields field-wide">
+  <fieldset class="location-fields field-wide" :class="{ 'is-plain': plain }">
     <legend>机构位置</legend>
     <div v-if="!readonly" class="location-actions">
       <p>标注实际寄养入口。地图不可用时，也可手填 GCJ‑02（高德）坐标。</p>
@@ -58,6 +58,8 @@ function applySelection(location) {
 <style scoped>
 .location-fields { display: grid; gap: .85rem; min-inline-size: 0; padding: .8rem; border: 1px solid var(--line); border-radius: 10px; }
 .location-fields legend { padding-inline: .35rem; font-weight: 650; }
+.location-fields.is-plain { padding: 0; border: 0; margin: 0; }
+.is-plain legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .location-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; }
 .location-actions p, .location-note { font-size: .88rem; color: var(--muted); }
 .location-actions .button { display: inline-flex; gap: .4rem; align-items: center; flex: none; }
