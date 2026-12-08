@@ -6,7 +6,7 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 public record InstitutionProfileResponse(String id, String name, String description, String cityCode, String address,
-                                         BigDecimal longitude, BigDecimal latitude, String timeZone,
+                                         BigDecimal longitude, BigDecimal latitude, String coordinateSystem, String timeZone,
                                          String contactName, String contactPhone, JsonNode openingHours,
                                          InstitutionStatus status, List<String> environmentImages) {
 }

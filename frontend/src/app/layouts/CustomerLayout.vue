@@ -5,6 +5,7 @@ import { useSessionStore } from '@/features/auth/session.store'
 import { useUnreadStore } from '@/features/notifications/unread.store'
 import { site } from '@/shared/config/site'
 import AccountAvatar from '@/shared/media/AccountAvatar.vue'
+import { usePageEntrance } from '@/app/router/page-entrance'
 
 const session = useSessionStore()
 const unread = useUnreadStore()
@@ -14,6 +15,8 @@ const accountName = computed(() => session.account?.nickname || session.account?
 const menu = ref()
 const menuButton = ref()
 const menuOpen = ref(false)
+const main = ref(null)
+usePageEntrance(main)
 const navItems = [
   { key: 'home', label: '首页', to: '/account', match: path => path === '/account' },
   { key: 'orders', label: '预约', to: '/account/orders', match: path => path.startsWith('/account/orders') },
@@ -122,7 +125,7 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <main id="main-content" class="customer-main" tabindex="-1"><RouterView /></main>
+    <main ref="main" id="main-content" class="customer-main" tabindex="-1"><RouterView /></main>
 
     <nav class="customer-bottom-nav" aria-label="用户工作区快捷导航">
       <RouterLink

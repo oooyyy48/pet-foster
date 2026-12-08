@@ -8,6 +8,7 @@ import { roleSegments } from '@/features/notifications/targets'
 import { site } from '@/shared/config/site'
 import brand from '@/shared/assets/brand.webp'
 import WorkspaceMenuItem from './WorkspaceMenuItem.vue'
+import { usePageEntrance } from '@/app/router/page-entrance'
 import { currentMenuPath } from './workspace-navigation'
 import './workspace.css'
 
@@ -41,6 +42,8 @@ const roleLabelId = `${sidebarId}-role`
 const toggleButton = ref(null)
 const closeButton = ref(null)
 const sidebar = ref(null)
+const main = ref(null)
+usePageEntrance(main)
 const openGroups = ref(new Set())
 const activePath = computed(() => currentMenuPath(props.menu, route.name))
 const activeLeaf = computed(() => activePath.value.at(-1))
@@ -214,7 +217,7 @@ function signOut() {
         </RouterLink>
         <button type="button" class="button button-quiet workspace-sign-out" @click="signOut">退出登录</button>
       </header>
-      <main id="main-content" class="workspace-main" tabindex="-1">
+      <main ref="main" id="main-content" class="workspace-main" tabindex="-1">
         <RouterView v-slot="{ Component, route: pageRoute }">
           <component :is="Component" :key="pageRoute.meta.siteOwner ? pageRoute.name : undefined" />
         </RouterView>

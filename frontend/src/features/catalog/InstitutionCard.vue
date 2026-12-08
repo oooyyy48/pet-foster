@@ -16,7 +16,7 @@ const rated = computed(() => props.item.ratingCount > 0)
 function open(event, navigate) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return navigate(event)
   event.preventDefault()
-  emit('open', props.item)
+  emit('open', props.item, event.currentTarget)
 }
 </script>
 

@@ -23,16 +23,16 @@ function start() {
 }
 </script>
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>AI 客服</h1>
     <button type="button" class="button button-primary" :disabled="create.pending.value" @click="start">新建会话</button>
   </header>
   <p>查询本人预约进度，或了解入住准备、取消与退款办理方式。</p>
   <WriteState :error="create.error.value" />
-  <ReadState :pending="sessions.pending.value" :error="sessions.error.value" @retry="sessions.reload">
+  <ReadState page-entrance :pending="sessions.pending.value" :error="sessions.error.value" @retry="sessions.reload">
     <StatusBlock v-if="!sessions.data.value?.items.length" title="暂无客服会话" message="新建会话后即可提问。" />
     <ul v-else class="records plain-list work-section">
-      <li v-for="session in sessions.data.value.items" :key="session.id" class="page-heading">
+      <li v-for="session in sessions.data.value.items" :key="session.id" class="page-heading" data-page-enter="row">
         <div><RouterLink :to="{ name: 'customer-assistant-chat', params: { id: session.id } }">会话 {{ session.id }}</RouterLink>
           <p>{{ assistantTime(session.lastMessageAt || session.createdAt) }}<template v-if="session.latestIntent"> · {{ intents[session.latestIntent] }}</template></p></div>
         <span class="order-status">{{ sessionStatuses[session.status] }}</span>

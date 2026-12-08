@@ -66,19 +66,20 @@ function csv() {
 </script>
 
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>{{ route.meta.title }}</h1>
     <div class="actions">
       <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
     </div>
   </header>
-  <form class="actions work-form report-filters" @input="editingRange = true" @submit.prevent="apply">
+  <form class="actions work-form report-filters" data-page-enter="shell" @input="editingRange = true" @submit.prevent="apply">
     <label class="form-field">开始日期<input v-model="range.from" type="date" required /></label>
     <label class="form-field">结束日期<input v-model="range.to" type="date" required /></label>
     <button type="submit" class="button button-primary">查看区间</button>
     <RouterLink v-if="filters.from || filters.to" class="button button-quiet" :to="{ query: {} }">最近 7 日</RouterLink>
   </form>
   <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
+  <span hidden :data-page-enter-state="report ? 'ready' : response.pending.value ? 'pending' : 'settled'" />
   <ReadState v-if="!report" :pending="response.pending.value" :error="response.error.value" @retry="response.reload" />
   <template v-else>
       <p v-if="response.pending.value" role="status">正在更新报表，暂显示上次统计。</p>
@@ -87,14 +88,14 @@ function csv() {
         <button type="button" class="button button-quiet" @click="response.reload">重试报表</button>
       </div>
       <section class="work-section">
-        <div class="page-heading">
+        <div class="page-heading" data-page-enter="body">
           <div><h2>订单与模拟账务</h2><p>{{ report.from }} 至 {{ report.to }}（含首尾） · {{ report.timeZone }}</p></div>
           <button type="button" class="button button-quiet"
             :disabled="staleRange || response.pending.value || download.pending.value" @click="csv">下载 CSV</button>
         </div>
         <p>生成于 {{ formatTime(report.generatedAt, report.timeZone) }} · {{ report.currency }} · 模拟钱包</p>
         <WriteState :error="download.error.value" />
-        <dl class="metric-grid">
+        <dl class="metric-grid" data-page-enter="body">
           <div v-for="[key, label, money] in metrics" :key="key"><dt>{{ label }}</dt><dd><MoneyAmount v-if="money" :value="report.totals[key]" :tone="reportTone(key, report.totals[key])" /><template v-else>{{ report.totals[key] }}</template></dd></div>
         </dl>
         <div class="actions report-chart-controls" aria-label="图表指标">
@@ -104,7 +105,7 @@ function csv() {
         <ReportChart :days="report.days" :monetary="monetary" />
         <div class="table-wrap" tabindex="0" aria-label="每日统计表">
           <table><caption>按自然日统计</caption><thead><tr><th scope="col">日期</th><th v-for="[key, label] in metrics" :key="key" scope="col">{{ label }}</th></tr></thead>
-            <tbody><tr v-for="day in report.days" :key="day.date"><th scope="row">{{ day.date }}</th><td v-for="[key, , money] in metrics" :key="key"><MoneyAmount v-if="money" :value="day.metrics[key]" :tone="reportTone(key, day.metrics[key])" /><template v-else>{{ day.metrics[key] }}</template></td></tr></tbody>
+            <tbody><tr v-for="day in report.days" :key="day.date" data-page-enter="row"><th scope="row">{{ day.date }}</th><td v-for="[key, , money] in metrics" :key="key"><MoneyAmount v-if="money" :value="day.metrics[key]" :tone="reportTone(key, day.metrics[key])" /><template v-else>{{ day.metrics[key] }}</template></td></tr></tbody>
           </table>
         </div>
       </section>

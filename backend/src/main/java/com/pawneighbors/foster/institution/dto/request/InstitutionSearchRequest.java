@@ -19,6 +19,11 @@ public record InstitutionSearchRequest(
         @DecimalMin("-180") @DecimalMax("180") @Digits(integer = 3, fraction = 6) BigDecimal longitude,
         @DecimalMin("-90") @DecimalMax("90") @Digits(integer = 2, fraction = 6) BigDecimal latitude,
         @DecimalMin("0.001") @DecimalMax("20040") BigDecimal radiusKm,
+        @Pattern(regexp = "GCJ02") String coordinateSystem,
+        @DecimalMin("-180") @DecimalMax("180") @Digits(integer = 3, fraction = 6) BigDecimal west,
+        @DecimalMin("-90") @DecimalMax("90") @Digits(integer = 2, fraction = 6) BigDecimal south,
+        @DecimalMin("-180") @DecimalMax("180") @Digits(integer = 3, fraction = 6) BigDecimal east,
+        @DecimalMin("-90") @DecimalMax("90") @Digits(integer = 2, fraction = 6) BigDecimal north,
         Sort sort) {
     public enum Sort { RATING, PRICE, DISTANCE }
 }

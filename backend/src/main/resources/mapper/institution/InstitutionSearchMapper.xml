@@ -11,7 +11,7 @@
                 ORDER BY m.sort_order, m.id LIMIT 1) AS cover_file_id
         FROM (
             SELECT i.id, i.name, LEFT(i.description, 160) AS summary, i.city_code, i.address,
-                   i.longitude, i.latitude, i.rating_avg, i.rating_count,
+                   i.longitude, i.latitude, i.coordinate_system, i.rating_avg, i.rating_count,
                    MIN(s.nightly_price) AS min_nightly_price,
                    <choose>
                        <when test="query.longitude != null">
@@ -28,6 +28,11 @@
             JOIN service_package s ON s.institution_id = i.id
             WHERE i.status = 'APPROVED' AND a.role = 'INSTITUTION' AND a.status = 'ACTIVE'
               AND s.status = 'ACTIVE' AND s.archived_at IS NULL AND s.nightly_price &gt; 0
+            <if test="query.longitude != null or query.west != null">AND i.coordinate_system = 'GCJ02'</if>
+            <if test="query.west != null">
+                AND i.longitude BETWEEN #{query.west} AND #{query.east}
+                AND i.latitude BETWEEN #{query.south} AND #{query.north}
+            </if>
             <if test="query.cityCode != null">AND i.city_code = #{query.cityCode}</if>
             <if test="keywordPattern != null">
                 AND (i.name LIKE #{keywordPattern} ESCAPE '!' OR i.description LIKE #{keywordPattern} ESCAPE '!'
@@ -48,7 +53,7 @@
                 AND i.time_zone NOT IN
                 <foreach collection="excludedZones" item="zone" open="(" separator="," close=")">#{zone}</foreach>
             </if>
-            GROUP BY i.id, i.name, i.description, i.city_code, i.address, i.longitude, i.latitude, i.rating_avg, i.rating_count
+            GROUP BY i.id, i.name, i.description, i.city_code, i.address, i.longitude, i.latitude, i.coordinate_system, i.rating_avg, i.rating_count
         ) matching
         <if test="query.radiusKm != null">WHERE matching.distance_km &lt;= #{query.radiusKm}</if>
         ORDER BY

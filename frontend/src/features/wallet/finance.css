@@ -44,7 +44,7 @@
 .finance-head { padding: .65rem 1.1rem; background: var(--tint, #f5ede1); color: var(--finance-muted); font-size: .78rem; font-weight: 650; letter-spacing: .04em; }
 .finance-head .is-end { justify-self: end; }
 .finance-rows { display: grid; align-content: start; margin: 0; padding: 0; }
-.finance-row { padding: .85rem 1.1rem; border-bottom: 1px solid var(--finance-line); min-height: 4.4rem; transition: background-color .2s ease; animation: finance-row-in .45s var(--finance-ease) calc(var(--i, 0) * 38ms) backwards; }
+.finance-row { padding: .85rem 1.1rem; border-bottom: 1px solid var(--finance-line); min-height: 4.4rem; transition: background-color .2s ease; }
 .finance-row:last-child { border-bottom: 0; }
 .finance-row:hover { background: color-mix(in srgb, var(--tint, #f5ede1) 55%, transparent); }
 .finance-identity { display: flex; gap: .75rem; align-items: center; min-width: 0; }
@@ -67,8 +67,6 @@
 .finance-breakdown { display: flex; gap: .6rem 1.5rem; flex-wrap: wrap; margin: .5rem 0 .25rem; }
 .finance-ledger-message { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; min-height: 5rem; border-block: 1px solid var(--finance-line); color: var(--finance-muted); }
 .finance-empty { justify-content: center; border: 1px dashed var(--finance-line); border-radius: 18px; min-height: 9rem; background: var(--surface, #fffdf8); }
-.finance-refresh-enter-active { transition: opacity 180ms ease-out; }
-.finance-refresh-enter-from { opacity: .35; }
 .finance-skeleton { display: grid; border: 1px solid var(--finance-line); border-radius: 18px; background: var(--surface, #fffdf8); overflow: hidden; margin-block: .4rem; }
 .finance-skeleton-row { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 5rem; gap: .8rem; align-items: center; padding: 1.1rem; border-bottom: 1px solid var(--finance-line); }
 .finance-skeleton-row:last-child { border-bottom: 0; }
@@ -191,7 +189,6 @@ a.finance-page-btn:hover { background: var(--accent-soft, #e9efe3); border-color
 
 @keyframes finance-spin { to { transform: rotate(360deg); } }
 @keyframes finance-shimmer { to { background-position: -120% 0; } }
-@keyframes finance-row-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes finance-rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes finance-pop { from { transform: scale(.82); } }
 @keyframes finance-draw { to { stroke-dashoffset: 0; } }
@@ -220,11 +217,11 @@ a.finance-page-btn:hover { background: var(--accent-soft, #e9efe3); border-color
   .finance-institution, .finance-time, .finance-row-detail { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .finance-refresh-enter-active, .fselect-drawer-enter-active, .fselect-drawer-leave-active, .recharge-done-enter-active,
+  .fselect-drawer-enter-active, .fselect-drawer-leave-active, .recharge-done-enter-active,
   .recharge-enter-active, .recharge-leave-active, .recharge-enter-active .recharge-panel, .recharge-leave-active .recharge-panel { transition-duration: .01ms; }
   .recharge-enter-from .recharge-panel, .recharge-leave-to .recharge-panel { transform: none; clip-path: inset(-60px -60px -90px -60px round 24px); }
   .fselect-drawer-enter-from, .fselect-drawer-leave-to { transform: none; clip-path: inset(0 -40px -48px -40px round 14px); }
-  .finance-row, .finance-page-btn.is-current, .fselect-drawer-enter-active .fselect-option, .recharge-enter-active .recharge-stagger,
+  .finance-page-btn.is-current, .fselect-drawer-enter-active .fselect-option, .recharge-enter-active .recharge-stagger,
   .recharge-done-enter-active > *, .finance-skeleton-icon, .finance-skeleton-bar { animation: none; }
   .finance-refresh-btn .is-spinning { animation-duration: 2s; }
   .recharge-tick-ring, .recharge-tick-mark { animation-duration: .01ms; animation-delay: 0s; }

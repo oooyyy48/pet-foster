@@ -171,14 +171,14 @@ watch(() => route.query.new, (value) => {
 
 <template>
   <div class="pets-page">
-    <header class="page-heading">
+    <header class="page-heading" data-page-enter="shell">
       <h1>我的宠物</h1>
       <div class="actions">
         <RouterLink v-if="returnTo" class="button button-quiet" :to="returnTo">返回预约</RouterLink>
         <button ref="addButton" type="button" class="button button-primary" @click="openNew">新增宠物</button>
       </div>
     </header>
-    <div class="pets-toolbar">
+    <div class="pets-toolbar" data-page-enter="shell">
       <p v-if="data" aria-live="polite">{{ data.total }} 只宠物</p>
       <label><input type="checkbox" :checked="query.includeArchived"
         @change="router.push({ query: { ...route.query, page: undefined, archived: $event.target.checked ? '1' : undefined } })" />
@@ -186,10 +186,10 @@ watch(() => route.query.new, (value) => {
       </label>
     </div>
     <WriteState v-if="!isOpen" :notice="notice" />
-    <ReadState :pending="pending && !data" :error="error" @retry="reload">
+    <ReadState page-entrance :pending="pending && !data" :error="error" @retry="reload">
       <StatusBlock v-if="!data?.items.length" title="暂无宠物资料" message="新增一份宠物资料，以便预约寄养服务。" />
       <ul v-else class="pet-cards plain-list" :aria-busy="pending">
-        <li v-for="pet in data.items" :key="pet.id"><PetCard :pet="pet" @open="openPet(pet, $event)" /></li>
+        <li v-for="pet in data.items" :key="pet.id" data-page-enter="row"><PetCard :pet="pet" @open="openPet(pet, $event)" /></li>
       </ul>
       <PageLinks v-if="data" :result="data" :to-page="toPage" />
     </ReadState>

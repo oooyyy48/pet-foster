@@ -293,6 +293,52 @@ class PhaseThreeMySqlTest {
                 .isEqualTo(1);
     }
 
+    @Test
+    void locationApprovalSerializesAgainstBookingAndDoesNotChangeTheAddressOfOpenStays() throws Exception {
+        var fixture = fixture(1, 2);
+        var owner = fixture.institution();
+        var customer = fixture.customer();
+        String admin = login(ADMIN);
+        String institutionId = ok("GET", "/institution/profile", owner.token(), null, 200).path("id").asString();
+        String draft = ok("POST", "/institution/location-change-requests", owner.token(), Map.of(
+                "address", "新寄养地点", "cityCode", "310101", "longitude", 121.471, "latitude", 31.233,
+                "coordinateSystem", "GCJ02"), 201).path("id").asString();
+        var decision = Map.of("decision", "APPROVED", "note", "位置已核实");
+        String decisionPath = "/admin/institutions/reviews/" + draft;
+        String publicPath = "/institutions/" + institutionId;
+        assertThat(ok("GET", publicPath, null, null, 200).path("address").asString()).isEqualTo("测试地址");
+
+        var place = rawAsync("POST", "/orders", customer.token(), createBody(fixture, customer, fixture.start().plusDays(1)));
+        var approve = rawAsync("PATCH", decisionPath, admin, decision);
+        var order = place.join();
+        var resolution = approve.join();
+        assertThat(order.statusCode()).as(order.body()).isEqualTo(201);
+        assertThat(resolution.statusCode()).as(resolution.body()).isIn(200, 409);
+        assertThat(ok("GET", publicPath, null, null, 200).path("address").asString())
+                .isEqualTo(resolution.statusCode() == 200 ? "新寄养地点" : "测试地址");
+
+        var orderId = data(order).path("id").asString();
+        if (resolution.statusCode() == 200) {
+            // Explicitly test the opposite order too: a committed booking blocks a later approval.
+            draft = ok("POST", "/institution/location-change-requests", owner.token(), Map.of(
+                    "address", "另一拟变更地址", "cityCode", "310101", "longitude", 121.472, "latitude", 31.235,
+                    "coordinateSystem", "GCJ02"), 201).path("id").asString();
+            decisionPath = "/admin/institutions/reviews/" + draft;
+            resolution = rawAsync("PATCH", decisionPath, admin, decision).join();
+        }
+        assertThat(resolution.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(resolution.body()).path("code").asString()).isEqualTo("LOCATION_CHANGE_HAS_OPEN_ORDERS");
+        var latest = ok("GET", "/institution/location-change-requests/latest", owner.token(), null, 200);
+        assertThat(latest.path("status").asString()).isEqualTo("PENDING");
+        var oldAddress = latest.path("previousLocation").path("address").asString();
+        var newAddress = latest.path("profileSnapshot").path("address").asString();
+        assertThat(ok("GET", publicPath, null, null, 200).path("address").asString()).isEqualTo(oldAddress);
+        ok("POST", "/orders/" + orderId + "/cancel", customer.token(), null, 200);
+        ok("PATCH", decisionPath, admin, decision, 200);
+        ok("POST", "/orders", customer.token(), createBody(fixture, customer, fixture.start().plusDays(1)), 201);
+        assertThat(ok("GET", publicPath, null, null, 200).path("address").asString()).isEqualTo(newAddress);
+    }
+
     private Fixture fixture(int nights, int capacity) throws Exception {
         var owner = identity("INSTITUTION");
         db.update("""

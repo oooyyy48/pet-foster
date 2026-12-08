@@ -115,10 +115,10 @@ function book() {
 </script>
 
 <template>
-  <h1>{{ renewalId ? '申请续住' : '预约准备' }}</h1>
-  <ReadState :pending="service.pending.value" :error="service.error.value" @retry="service.reload">
+  <h1 data-page-enter="shell">{{ renewalId ? '申请续住' : '预约准备' }}</h1>
+  <ReadState page-entrance :pending="service.pending.value" :error="service.error.value" @retry="service.reload">
     <template v-if="service.data.value">
-      <p class="booking-context"><strong>{{ institution.data.value?.name || '寄养机构' }}</strong> · {{ service.data.value.name }} · {{ speciesName(service.data.value.petSpecies) }} · <MoneyAmount :value="service.data.value.nightlyPrice" /> / 晚</p>
+      <p class="booking-context" data-page-enter="body"><strong>{{ institution.data.value?.name || '寄养机构' }}</strong> · {{ service.data.value.name }} · {{ speciesName(service.data.value.petSpecies) }} · <MoneyAmount :value="service.data.value.nightlyPrice" /> / 晚</p>
       <div class="booking-grid">
       <ReadState :pending="pets.pending.value" :error="pets.error.value" @retry="pets.reload">
         <StatusBlock v-if="renewalId && !selectedPet" title="原预约的宠物当前不可续住">
@@ -130,7 +130,7 @@ function book() {
             species: service.data.value.petSpecies,
           } }">新增宠物并返回</RouterLink>
         </StatusBlock>
-        <div v-else class="booking-inputs">
+        <div v-else class="booking-inputs" data-page-enter="body">
           <fieldset class="form-reset" :disabled="createWrite.pending.value || !!renewalId">
             <legend>寄养宠物</legend>
             <div class="booking-pets">

@@ -13,7 +13,7 @@ import WriteState from '@/shared/ui/WriteState.vue'
 import PageLinks from '@/shared/ui/PageLinks.vue'
 import { useInstitutionProfile } from './profile.store'
 import { getReviews, submitReview } from './api'
-import { reviewLabels, documentLabels } from './fields'
+import { reviewLabels, reviewTypeLabel, documentLabels } from './fields'
 import { profileForm, profilePayload } from './profile-form'
 import ProfileFields from './ProfileFields.vue'
 
@@ -82,7 +82,7 @@ async function refresh() {
 </script>
 
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <div><h1>{{ route.meta.title }}</h1><p v-if="institution.profile?.name">{{ institution.profile.name }}</p></div>
     <button class="button button-quiet" type="button" :disabled="submitting" @click="run(refresh)">刷新审核状态</button>
   </header>
@@ -91,7 +91,7 @@ async function refresh() {
       status === 'REJECTED' ? '请查看审核意见，补充资料后重新提交。' : status === 'APPROVED' ? '' : '请填写机构资料并提交资质。'" />
   <WriteState :error="submitError" :notice="notice" />
 
-  <section class="work-section" v-if="status !== 'PENDING' && status !== 'APPROVED'">
+  <section class="work-section" v-if="status !== 'PENDING' && status !== 'APPROVED'" data-page-enter="shell">
     <h2>提交机构资料</h2>
     <form class="work-form" :aria-busy="submitting" @submit.prevent="submit">
       <fieldset :disabled="submitting" class="form-reset">
@@ -115,12 +115,13 @@ async function refresh() {
   </section>
   <section class="work-section">
     <h2>送审批次</h2>
-    <ReadState :pending="pending" :error="error" private-resource @retry="reload">
+    <ReadState page-entrance :pending="pending" :error="error" private-resource @retry="reload">
       <StatusBlock v-if="!history?.items.length" title="暂无送审记录" />
       <ol v-else class="records plain-list">
-        <li v-for="review in history.items" :key="review.id">
-          <h3 :id="'institution-review-' + review.id" tabindex="-1">第 {{ review.submissionNo }} 次送审 · {{ reviewLabels[review.status] }}</h3>
+        <li v-for="review in history.items" :key="review.id" data-page-enter="row">
+          <h3 :id="'institution-review-' + review.id" tabindex="-1">第 {{ review.submissionNo }} 次送审 · {{ reviewTypeLabel(review.reviewType) }} · {{ reviewLabels[review.status] }}</h3>
           <p>{{ formatTime(review.submittedAt, institution.profile?.timeZone) }}</p>
+          <p v-if="review.reviewType === 'LOCATION_CHANGE'">{{ review.previousLocation?.address }} → {{ review.profileSnapshot.address }}</p>
           <p v-if="review.reviewNote" class="preserve-lines">{{ review.reviewNote }}</p>
           <PrivateMedia v-for="doc in review.documents" :key="doc.fileId" :id="doc.fileId" :label="documentLabels[doc.documentType] || '资质文件'" />
         </li>

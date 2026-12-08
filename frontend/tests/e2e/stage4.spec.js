@@ -58,7 +58,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
   expect(upload.status()).toBe(201)
   const facility = await call(request, 'POST', '/institution/review-submissions', ownerToken, {
     profile: { name: '阶段四寄养 ' + randomUUID().slice(0, 8), description: '独立联调', cityCode: '310101', address: '联调路',
-      longitude: '121.47', latitude: '31.23', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
+      longitude: '121.47', latitude: '31.23', coordinateSystem: 'GCJ02', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
     documents: [{ fileId: (await upload.json()).data.id, documentType: 'BUSINESS_LICENSE' }],
   }, 201)
 
@@ -81,7 +81,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await expect(adminPage.getByText('审核结果已保存。')).toBeVisible()
     const institutionNotice = await notification(ownerPage, request, ownerToken, '机构审核结果', facility.id)
     await institutionNotice.getByRole('button', { name: '查看详情' }).click()
-    await expect(ownerPage.getByRole('heading', { name: '第 1 次送审 · 审核通过' })).toBeFocused()
+    await expect(ownerPage.getByRole('heading', { name: '第 1 次送审 · 入驻 · 审核通过' })).toBeFocused()
 
     const service = await call(request, 'POST', '/institution/services', ownerToken, {
       name: '履约联调套餐', petSpecies: 'CAT', nightlyPrice: '40.00', defaultCapacity: 4, description: '联调套餐',

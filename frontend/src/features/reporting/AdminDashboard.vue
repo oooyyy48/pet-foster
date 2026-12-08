@@ -157,8 +157,8 @@ function downloadCsv() {
 </script>
 
 <template>
-  <div class="admin-dash">
-    <header class="admin-dash-heading">
+  <div class="admin-dash" :data-page-enter-state="overview ? 'ready' : snapshot.pending.value ? 'pending' : 'settled'">
+    <header class="admin-dash-heading" data-page-enter="shell">
       <h1>管理看板</h1>
       <button type="button" class="button button-quiet admin-dash-refresh"
         :aria-disabled="refreshing" @click="refresh">
@@ -183,7 +183,7 @@ function downloadCsv() {
     </details>
 
     <section class="admin-dash-trend" aria-labelledby="dash-trend-title">
-      <header class="admin-dash-section-head">
+      <header class="admin-dash-section-head" data-page-enter="shell">
         <h2 id="dash-trend-title">区间趋势</h2>
         <div class="admin-dash-controls" role="group" aria-label="统计区间">
           <button type="button" :aria-pressed="filter.days === 7" @click="selectPreset(7)">最近 7 日</button>
@@ -191,7 +191,7 @@ function downloadCsv() {
           <button type="button" aria-controls="dash-range" :aria-expanded="customOpen" @click="toggleCustom">自定义</button>
         </div>
       </header>
-      <div class="admin-dash-analytics-tools">
+      <div class="admin-dash-analytics-tools" data-page-enter="shell">
         <AdminReportScope :selected="filter.institutionId" :label="scopeLabel"
           @select="updateScope" />
         <div class="admin-dash-analytics-actions">
@@ -224,7 +224,7 @@ function downloadCsv() {
           <button class="button button-quiet" type="button" @click="trend.reload">重试趋势</button>
         </div>
         <p v-if="staleFilter" class="admin-dash-context">当前图表仍显示上一份统计：{{ report.institution?.name || '全部机构' }}。</p>
-        <div class="admin-dash-view">
+        <div class="admin-dash-view" data-page-enter="body">
           <div class="admin-dash-controls" role="group" aria-label="趋势类型">
             <button type="button" :aria-pressed="!monetary" @click="monetary = false">订单趋势</button>
             <button type="button" :aria-pressed="monetary" @click="monetary = true">模拟账务趋势</button>
@@ -288,7 +288,7 @@ function downloadCsv() {
       <ReadState v-else :pending="trend.pending.value" :error="trend.error.value" @retry="trend.reload" />
     </section>
 
-    <section v-if="overview" class="admin-dash-overview" aria-labelledby="dash-overview-title">
+    <section v-if="overview" class="admin-dash-overview" aria-labelledby="dash-overview-title" data-page-enter="body">
       <header class="admin-dash-section-head">
         <div><h2 id="dash-overview-title">平台概览</h2><p>当前账号与机构状态，不计历史送审批次。</p></div>
       </header>

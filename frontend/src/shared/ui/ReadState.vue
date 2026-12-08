@@ -2,7 +2,7 @@
 import { useRouter } from 'vue-router'
 import StatusBlock from './StatusBlock.vue'
 
-defineProps({ pending: Boolean, error: Object, privateResource: Boolean })
+defineProps({ pending: Boolean, error: Object, privateResource: Boolean, pageEntrance: Boolean })
 const emit = defineEmits(['retry'])
 const router = useRouter()
 
@@ -23,4 +23,5 @@ function recover(error, privateResource) {
     </button>
   </StatusBlock>
   <slot v-else />
+  <span v-if="pageEntrance" hidden :data-page-enter-state="pending ? 'pending' : error ? 'settled' : 'ready'" />
 </template>

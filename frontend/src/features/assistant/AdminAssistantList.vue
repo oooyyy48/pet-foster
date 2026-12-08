@@ -62,11 +62,11 @@ function search() {
 </script>
 
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>{{ route.meta.title }}</h1>
     <RouterLink v-if="knowledge" class="button button-primary" :to="{ name: 'admin-assistant-knowledge-new' }">新建知识</RouterLink>
   </header>
-  <form class="work-section work-form" @submit.prevent="search">
+  <form class="work-section work-form" data-page-enter="shell" @submit.prevent="search">
     <div class="field-grid">
       <label v-if="knowledge" class="form-field">分类<input v-model="draft.category" maxlength="64" /></label>
       <label v-for="field in stateFilters" :key="field.key" class="form-field">{{ field.label }}
@@ -90,10 +90,10 @@ function search() {
     </div>
   </form>
 
-  <ReadState :pending="result.pending.value" :error="result.error.value" @retry="result.reload">
+  <ReadState page-entrance :pending="result.pending.value" :error="result.error.value" @retry="result.reload">
     <StatusBlock v-if="!page?.items.length" title="没有符合条件的记录" />
     <ul v-else class="records plain-list work-section">
-      <li v-for="item in page.items" :key="item.id">
+      <li v-for="item in page.items" :key="item.id" data-page-enter="row">
         <div v-if="knowledge" class="inline-row">
           <div>
             <RouterLink :to="{ name: 'admin-assistant-knowledge-edit', params: { id: item.id } }">{{ item.question }}</RouterLink>

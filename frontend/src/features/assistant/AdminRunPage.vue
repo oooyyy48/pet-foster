@@ -11,12 +11,12 @@ const { data, error, pending, reload } = useRead(() => id, (value, signal) => ad
 
 <template>
   <RouterLink :to="{ name: 'admin-assistant-runs' }">返回运行记录</RouterLink>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>客服运行 {{ id }}</h1>
     <button type="button" class="button button-quiet" :disabled="pending" @click="reload">刷新运行</button>
   </header>
-  <ReadState :pending="pending" :error="error" @retry="reload">
-    <dl v-if="data" class="data-list work-section">
+  <ReadState page-entrance :pending="pending" :error="error" @retry="reload">
+    <dl v-if="data" class="data-list work-section" data-page-enter="body">
       <dt>会话</dt><dd><RouterLink :to="{ name: 'admin-assistant-conversation', params: { id: data.conversationId } }">会话 {{ data.conversationId }}</RouterLink></dd>
       <dt>运行状态</dt><dd>{{ runStatuses[data.status] }}</dd>
       <dt>咨询类型</dt><dd>{{ intents[data.intent] || '待识别' }}</dd>

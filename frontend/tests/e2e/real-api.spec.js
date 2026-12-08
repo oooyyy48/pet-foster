@@ -16,6 +16,7 @@ const profile = {
   address: '测试地址',
   longitude: '121.470000',
   latitude: '31.230000',
+  coordinateSystem: 'GCJ02',
   timeZone: 'Asia/Shanghai',
   contactName: '测试联系人',
   contactPhone: '13900000000',

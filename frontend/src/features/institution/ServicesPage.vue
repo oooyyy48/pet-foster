@@ -27,15 +27,15 @@ function changeStatus(item) {
 </script>
 
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>寄养套餐</h1>
     <RouterLink class="button button-primary" :to="{ name: 'institution-service-new' }">新建套餐</RouterLink>
   </header>
   <WriteState :error="updateError" :notice="notice" />
-  <ReadState :pending="pending" :error="error" @retry="reload">
+  <ReadState page-entrance :pending="pending" :error="error" @retry="reload">
     <StatusBlock v-if="!data?.items.length" title="暂无套餐" message="创建套餐后可设置接待容量和开放日期。" />
     <ul v-else class="records plain-list">
-      <li v-for="item in data.items" :key="item.id">
+      <li v-for="item in data.items" :key="item.id" data-page-enter="row">
         <h2>{{ item.name }}</h2>
         <p>{{ speciesName(item.petSpecies) }} · <MoneyAmount :value="item.nightlyPrice" /> / 晚 · {{ item.status === 'ACTIVE' ? '已启用' : '已停用' }}</p>
         <div class="actions">

@@ -52,21 +52,21 @@ function submit(decide) {
 </script>
 <template>
   <RouterLink v-if="role !== 'customer'" :to="{ name: role + '-complaints', query: route.query }">返回投诉列表</RouterLink>
-  <h1>投诉详情</h1>
+  <h1 data-page-enter="shell">投诉详情</h1>
   <WriteState :error="write.error.value" :notice="write.notice.value" />
-  <ReadState :pending="detail.pending.value && !complaint" :error="detail.error.value" private-resource @retry="detail.reload">
+  <ReadState page-entrance :pending="detail.pending.value && !complaint" :error="detail.error.value" private-resource @retry="detail.reload">
     <template v-if="complaint">
-      <section class="work-section">
+      <section class="work-section" data-page-enter="body">
         <div class="page-heading"><h2>{{ complaintCategories[complaint.category] || complaint.category }}</h2><span class="order-status">{{ complaintStatuses[complaint.status] }}</span></div>
         <p>工单 {{ complaint.id }} · {{ formatTime(complaint.createdAt, 'Asia/Shanghai') }}</p>
         <p class="preserve-lines">{{ complaint.description }}</p>
         <RouterLink class="button button-quiet work-form" :to="{ name: role + '-order', params: { id: complaint.orderId } }">{{ role === 'customer' ? '返回预约详情' : '查看关联预约' }}</RouterLink>
       </section>
-      <section v-if="complaintClosed(complaint.status)" class="work-section">
+      <section v-if="complaintClosed(complaint.status)" class="work-section" data-page-enter="body">
         <h2>处理结论</h2><p class="preserve-lines">{{ complaint.resolution }}</p>
         <p v-if="complaint.closedAt">{{ formatTime(complaint.closedAt, 'Asia/Shanghai') }}</p>
       </section>
-      <section class="work-section">
+      <section class="work-section" data-page-enter="body">
         <h2>处理历史</h2>
         <p v-if="!history.length">暂无处理记录。</p>
         <ol v-else class="order-timeline plain-list">

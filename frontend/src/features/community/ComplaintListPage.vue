@@ -24,16 +24,16 @@ const { data, pending, error, reload } = useRead(query, ({ role, page, status },
 const toPage = (page) => ({ query: { page, ...queryStatus(filter.value.status) } })
 </script>
 <template>
-  <h1>投诉管理</h1>
-  <label class="form-field compact-field">投诉状态<select :value="filter.status" @change="router.push({ query: queryStatus($event.target.value) })">
+  <h1 data-page-enter="shell">投诉管理</h1>
+  <label class="form-field compact-field" data-page-enter="shell">投诉状态<select :value="filter.status" @change="router.push({ query: queryStatus($event.target.value) })">
     <option value="">全部状态</option>
     <option v-if="role === 'admin'" value="UNRESOLVED">未结（待处理及处理中）</option>
     <option v-for="(label, status) in complaintStatuses" :key="status" :value="status">{{ label }}</option>
   </select></label>
-  <ReadState :pending="pending" :error="error" @retry="reload">
+  <ReadState page-entrance :pending="pending" :error="error" @retry="reload">
     <StatusBlock v-if="!data?.items.length" title="此状态暂无投诉" />
     <ul v-else class="records plain-list">
-      <li v-for="item in data.items" :key="item.id" class="page-heading">
+      <li v-for="item in data.items" :key="item.id" class="page-heading" data-page-enter="row">
         <div>
           <RouterLink :to="{ name: role + '-complaint', params: { id: item.id }, query: route.query }">{{ complaintCategories[item.category] || item.category }} · 工单 {{ item.id }}</RouterLink>
           <p>{{ formatTime(item.createdAt, 'Asia/Shanghai') }}</p>

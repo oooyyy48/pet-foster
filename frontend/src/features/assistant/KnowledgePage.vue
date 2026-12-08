@@ -55,9 +55,9 @@ function changeStatus() {
 
 <template>
   <RouterLink :to="{ name: 'admin-assistant-knowledge' }">返回知识库</RouterLink>
-  <header class="page-heading"><h1>{{ route.meta.title }}</h1></header>
-  <ReadState :pending="item.pending.value" :error="item.error.value" @retry="item.reload">
-    <form class="work-section work-form" @submit.prevent="submit">
+  <header class="page-heading" data-page-enter="shell"><h1>{{ route.meta.title }}</h1></header>
+  <ReadState page-entrance :pending="item.pending.value" :error="item.error.value" @retry="item.reload">
+    <form class="work-section work-form" data-page-enter="body" @submit.prevent="submit">
       <fieldset class="form-reset" :disabled="save.pending.value || confirming">
         <div class="field-grid">
           <label class="form-field">分类<input v-model="form.category" required maxlength="64" /></label>

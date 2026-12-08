@@ -4,6 +4,7 @@ import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.institution.dto.request.EnvironmentMediaRequest;
 import com.pawneighbors.foster.institution.dto.request.InstitutionProfileRequest;
+import com.pawneighbors.foster.institution.dto.request.InstitutionLocationRequest;
 import com.pawneighbors.foster.institution.dto.response.InstitutionProfileResponse;
 import com.pawneighbors.foster.institution.entity.InstitutionEntity;
 import com.pawneighbors.foster.institution.mapper.InstitutionMapper;
@@ -44,6 +45,11 @@ public class InstitutionProfileService {
         if (institution.status() != InstitutionStatus.APPROVED || !institution.timeZone().equals(profile.timeZone())) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }
+        if ((profile.coordinateSystem() != null && !institution.coordinateSystem().equals(profile.coordinateSystem()))
+                || !new InstitutionLocationRequest(profile.cityCode(), profile.address(), profile.longitude(),
+                profile.latitude(), institution.coordinateSystem()).matches(institution)) {
+            throw new BusinessException(ErrorCode.LOCATION_REVIEW_REQUIRED);
+        }
         institutions.updateProfile(institution.id(), profile, json.writeValueAsString(profile.openingHours()));
         return response(institutions.findById(institution.id()));
     }
@@ -78,7 +84,7 @@ public class InstitutionProfileService {
         var urls = institutions.mediaIds(id).stream().map(fileId -> "/api/v1/media/" + fileId).toList();
         return new InstitutionProfileResponse(Long.toString(id), institution.name(), institution.description(),
                 institution.cityCode(), institution.address(), institution.longitude(), institution.latitude(),
-                institution.timeZone(), institution.contactName(), institution.contactPhone(),
+                institution.coordinateSystem(), institution.timeZone(), institution.contactName(), institution.contactPhone(),
                 json.readTree(institution.openingHours()), institution.status(), urls);
     }
 }

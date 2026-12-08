@@ -57,9 +57,10 @@ class PhaseTwoMySqlTest {
         var owner = registerAndLogin("INSTITUTION");
         var other = registerAndLogin("INSTITUTION");
         var keyword = "阶段二" + ThreadLocalRandom.current().nextInt(1000000);
-        var profile = Map.of("name", keyword, "description", "宠物托管", "cityCode", "310100",
+        var profile = new java.util.HashMap<>(Map.of("name", keyword, "description", "宠物托管", "cityCode", "310100",
                 "address", "示例路 4 号", "longitude", 121.473701, "latitude", 31.230416, "timeZone", "Asia/Shanghai",
-                "contactName", "联系人", "contactPhone", "19900009002", "openingHours", Map.of("MON", "09:00-18:00"));
+                "contactName", "联系人", "contactPhone", "19900009002", "openingHours", Map.of("MON", "09:00-18:00")));
+        profile.put("coordinateSystem", "GCJ02");
         byte[] pdf = "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
         upload(owner, "INSTITUTION_DOCUMENT", "file.pdf", "application/pdf", new byte[]{1, 2, 3}, 415);
         var file = upload(owner, "INSTITUTION_DOCUMENT", "file.pdf", "application/pdf", pdf, 201).path("id").asString();
@@ -94,6 +95,9 @@ class PhaseTwoMySqlTest {
         assertThat(preview.path("queuedAt").asString()).isEqualTo("2005-01-01T00:00:00Z");
         assertThat(preview.has("profileSnapshot")).isFalse();
         assertThat(second.path("submissionNo").asInt()).isEqualTo(2);
+        var compared = send("GET", "/admin/institutions/reviews/" + secondId, admin, null, 200);
+        assertThat(compared.path("reviewType").asString()).isEqualTo("ONBOARDING");
+        assertThat(compared.path("previousLocation").path("address").asString()).isEqualTo("示例路 4 号");
         send("PATCH", "/admin/institutions/reviews/" + firstId, admin, Map.of("decision", "APPROVED", "note", "重复"), 409);
         decide(admin, secondId, "APPROVED");
         assertThat(send("GET", "/institution/review-submissions", owner, null, 200).path("total").asLong()).isEqualTo(2);
@@ -139,12 +143,58 @@ class PhaseTwoMySqlTest {
         assertThat(db.queryForObject("SELECT capacity FROM service_capacity_day WHERE service_id = ? AND stay_date = ?",
                 Integer.class, cats, start)).isEqualTo(2);
         setDays(owner, cats, next, end, 2, 200);
-        var result = send("GET", publicSearch + "&longitude=121.473701&latitude=31.230416&radiusKm=1&sort=DISTANCE",
+        String nearby = publicSearch + "&longitude=121.473701&latitude=31.230416&radiusKm=1&sort=DISTANCE";
+        send("GET", nearby, null, null, 400);
+        var result = send("GET", nearby + "&coordinateSystem=GCJ02",
                 null, null, 200);
         assertThat(result.path("total").asLong()).isEqualTo(1);
         assertThat(result.path("items").get(0).path("id").asString()).isEqualTo(institutionId);
         assertThat(result.path("items").get(0).path("coverImage").asString()).isEqualTo("/api/v1" + imageUrl);
         assertThat(result.path("items").get(0).path("summary").asString()).isNotBlank();
+        String geo = publicSearch + "&coordinateSystem=GCJ02";
+        String bounds = "&west=121.45&east=121.49&south=31.20&north=31.25";
+        assertThat(send("GET", geo + bounds, null, null, 200).path("total").asLong()).isEqualTo(1);
+        assertThat(send("GET", geo + bounds + "&page=2&pageSize=1", null, null, 200).path("items").size()).isZero();
+        assertThat(send("GET", geo + "&west=121.48&east=121.49&south=31.20&north=31.25",
+                null, null, 200).path("total").asLong()).isZero();
+        send("GET", geo + "&west=121.45", null, null, 400);
+        send("GET", geo + "&west=121.49&east=121.45&south=31.20&north=31.25", null, null, 400);
+        send("GET", geo + bounds + "&latitude=31.23&longitude=121.47", null, null, 400);
+        db.update("UPDATE institution SET coordinate_system = 'LEGACY_UNVERIFIED' WHERE id = ?", institutionId);
+        var legacy = send("GET", publicSearch, null, null, 200).path("items").get(0);
+        assertThat(legacy.path("coordinateSystem").asString()).isEqualTo("LEGACY_UNVERIFIED");
+        assertThat(legacy.path("longitude").asDouble()).isEqualTo(121.473701);
+        assertThat(send("GET", geo + bounds, null, null, 200).path("total").asLong()).isZero();
+        assertThat(send("GET", nearby + "&coordinateSystem=GCJ02", null, null, 200).path("total").asLong()).isZero();
+
+        assertThat(send("GET", "/institution/location-change-requests/latest", owner, null, 200).isNull()).isTrue();
+        var edited = new java.util.HashMap<>(profile);
+        edited.put("address", "新址 12 号");
+        send("PUT", "/institution/profile", owner, edited, 409);
+        var change = Map.of("address", "新址 12 号", "cityCode", "310101", "longitude", 121.48,
+                "latitude", 31.232, "coordinateSystem", "GCJ02");
+        send("POST", "/institution/location-change-requests", other, change, 404);
+        var draft = send("POST", "/institution/location-change-requests", owner, change, 201);
+        var draftId = draft.path("id").asString();
+        assertThat(draft.path("reviewType").asString()).isEqualTo("LOCATION_CHANGE");
+        assertThat(draft.path("documents").size()).isZero();
+        assertThat(draft.path("previousLocation").path("coordinateSystem").asString()).isEqualTo("LEGACY_UNVERIFIED");
+        send("POST", "/institution/location-change-requests", owner, change, 409);
+        assertThat(send("GET", "/institutions/" + institutionId, null, null, 200).path("address").asString()).isEqualTo("示例路 4 号");
+        decide(admin, draftId, "REJECTED");
+        assertThat(send("GET", "/institution/location-change-requests/latest", owner, null, 200)
+                .path("status").asString()).isEqualTo("REJECTED");
+        var retry = send("POST", "/institution/location-change-requests", owner, change, 201);
+        profile.put("description", "改址待审期间更新的介绍");
+        profile.put("coordinateSystem", "LEGACY_UNVERIFIED");
+        send("PUT", "/institution/profile", owner, profile, 200);
+        decide(admin, retry.path("id").asString(), "APPROVED");
+        var moved = send("GET", "/institutions/" + institutionId, null, null, 200);
+        assertThat(moved.path("address").asString()).isEqualTo("新址 12 号");
+        assertThat(moved.path("coordinateSystem").asString()).isEqualTo("GCJ02");
+        assertThat(moved.path("description").asString()).isEqualTo("改址待审期间更新的介绍");
+        assertThat(send("GET", geo + bounds, null, null, 200).path("total").asLong()).isZero(); // old city no longer matches
+        publicSearch = publicSearch.replace("310100", "310101");
         var availability = send("GET", "/services/" + cats + "/availability?" + dateQuery.substring(1), null, null, 200);
         assertThat(availability.path("bookable").asBoolean()).isTrue();
         assertThat(availability.path("available").asInt()).isEqualTo(1);

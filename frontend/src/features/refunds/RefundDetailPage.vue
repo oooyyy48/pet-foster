@@ -75,12 +75,12 @@ function submit() {
 
 <template>
   <RouterLink :to="{ name: 'admin-refunds', query: route.query }">返回退款审核</RouterLink>
-  <h1>退款详情</h1>
+  <h1 data-page-enter="shell">退款详情</h1>
   <WriteState :error="write.error.value" :notice="write.notice.value" />
-  <ReadState :pending="detail.pending.value && !refund" :error="detail.error.value" private-resource @retry="detail.reload">
+  <ReadState page-entrance :pending="detail.pending.value && !refund" :error="detail.error.value" private-resource @retry="detail.reload">
     <template v-if="refund">
       <OrderSnapshot :order="order" :pet="detail.data.value.pet" />
-      <section class="work-section">
+      <section class="work-section" data-page-enter="body">
         <div class="page-heading"><h2>退款申请</h2><span class="order-status">{{ refundStatuses[refund.status] }}</span></div>
         <dl class="data-list">
           <dt>退款编号</dt><dd>{{ refund.refundNo }}</dd>
@@ -93,7 +93,7 @@ function submit() {
           <template v-if="refund.reviewNote"><dt>审核意见</dt><dd class="preserve-lines">{{ refund.reviewNote }}</dd></template>
         </dl>
       </section>
-      <form v-if="refund.status === 'PENDING'" class="work-section work-form" @submit.prevent="submit">
+      <form v-if="refund.status === 'PENDING'" class="work-section work-form" data-page-enter="body" @submit.prevent="submit">
         <fieldset class="form-reset" :disabled="write.pending.value || detail.pending.value">
           <div class="field-grid">
             <label class="form-field">审核决定<select v-model="decision" required><option disabled value="">请选择</option><option value="APPROVED">批准</option><option value="REJECTED">驳回</option></select></label>

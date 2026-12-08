@@ -63,7 +63,7 @@ public class InstitutionSearchService {
         var services = search.publicPackages(id).stream().map(ServicePackageEntity::toResponse).toList();
         var photos = institutions.mediaIds(id).stream().map(file -> "/api/v1/institutions/" + id + "/media/" + file).toList();
         return new PublicInstitutionResponse(Long.toString(id), institution.name(), institution.description(),
-                institution.cityCode(), institution.address(), institution.longitude(), institution.latitude(), institution.timeZone(),
+                institution.cityCode(), institution.address(), institution.longitude(), institution.latitude(), institution.coordinateSystem(), institution.timeZone(),
                 json.readTree(institution.openingHours()), institution.ratingAvg(), institution.ratingCount(), photos, services);
     }
 
@@ -106,7 +106,12 @@ public class InstitutionSearchService {
 
     private void validate(InstitutionSearchRequest query) {
         boolean coordinates = query.latitude() != null && query.longitude() != null;
+        boolean anyBounds = query.west() != null || query.south() != null || query.east() != null || query.north() != null;
+        boolean validBounds = query.west() != null && query.south() != null && query.east() != null && query.north() != null
+                && query.west().compareTo(query.east()) < 0 && query.south().compareTo(query.north()) < 0;
         if ((query.latitude() == null) != (query.longitude() == null)
+                || (anyBounds && (!validBounds || coordinates))
+                || ((coordinates || anyBounds) && !"GCJ02".equals(query.coordinateSystem()))
                 || (!coordinates && (query.radiusKm() != null || query.sort() == InstitutionSearchRequest.Sort.DISTANCE))
                 || (query.minPrice() != null && query.maxPrice() != null && query.minPrice().compareTo(query.maxPrice()) > 0)) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);

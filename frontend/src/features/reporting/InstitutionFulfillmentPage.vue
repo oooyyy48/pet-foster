@@ -17,16 +17,18 @@ const selected = computed(() => fulfillmentQueues.find((item) => item.key === qu
 const request = useRead(query, getInstitutionFulfillment, { keepDataOnReload: true, keepDataOnChange: true })
 const snapshot = request.data
 const orders = computed(() => request.dataSource.value === query.value ? snapshot.value?.orders : null)
+const automaticQueue = computed(() => {
+  if (!orders.value || route.query.queue || query.value.page !== 1) return null
+  const counts = snapshot.value.counts
+  const next = counts.overdueCheckOuts > 0 ? 'CHECK_OUT'
+    : fulfillmentQueues.find(item => counts[item.count] > 0)?.key || 'CHECK_IN'
+  return next === selected.value.key ? null : next
+})
 
 watch(orders, (value) => {
-  if (value && !route.query.queue && query.value.page === 1) {
-    const counts = snapshot.value.counts
-    const next = counts.overdueCheckOuts > 0 ? 'CHECK_OUT'
-      : fulfillmentQueues.find(item => counts[item.count] > 0)?.key || 'CHECK_IN'
-    if (next !== selected.value.key) {
-      const target = fulfillmentLocation(next)
-      router.replace({ ...target, query: { ...route.query, ...target.query } })
-    }
+  if (automaticQueue.value) {
+    const target = fulfillmentLocation(automaticQueue.value)
+    router.replace({ ...target, query: { ...route.query, ...target.query } })
   }
   if (value && value.page > 1 && !value.items.length) {
     const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
@@ -49,8 +51,8 @@ function detailLocation(item) {
 </script>
 
 <template>
-  <div class="fulfillment">
-    <header class="page-heading fulfillment-heading">
+  <div class="fulfillment" :data-page-enter-state="snapshot ? 'ready' : request.pending.value ? 'pending' : 'settled'">
+    <header class="page-heading fulfillment-heading" data-page-enter="shell">
       <div>
         <h1>机构工作台</h1>
         <p>查看今天要照护的宠物，直接进入对应预约办理。</p>
@@ -58,7 +60,7 @@ function detailLocation(item) {
     </header>
 
     <section class="fulfillment-desk" aria-labelledby="today-fulfillment">
-      <div class="page-heading fulfillment-meta">
+      <div class="page-heading fulfillment-meta" data-page-enter="shell">
         <div>
           <h2 id="today-fulfillment">今日履约</h2>
           <p v-if="snapshot"><time :datetime="snapshot.today">{{ snapshot.today }}</time> · {{ snapshot.timeZone }}</p>
@@ -67,7 +69,7 @@ function detailLocation(item) {
           <RefreshCw :size="16" aria-hidden="true" /> 刷新待办
         </button>
       </div>
-      <nav class="fulfillment-queues" aria-label="履约队列">
+      <nav class="fulfillment-queues" aria-label="履约队列" data-page-enter="shell">
         <RouterLink v-for="item in fulfillmentQueues" :key="item.key" :to="fulfillmentLocation(item.key)"
           :aria-current="selected.key === item.key ? 'true' : null" :class="{ 'is-current': selected.key === item.key }">
           <component :is="icons[item.key]" :size="19" aria-hidden="true" />
@@ -86,7 +88,7 @@ function detailLocation(item) {
         <template v-else>
           <p v-if="!orders.items.length" class="fulfillment-empty">{{ selected.empty }}</p>
           <ul v-else class="plain-list fulfillment-rows">
-            <li v-for="item in orders.items" :key="item.id">
+            <li v-for="item in orders.items" :key="item.id" :data-page-enter="automaticQueue ? null : 'row'">
               <div class="fulfillment-order">
                 <strong>{{ item.petName }}</strong><span>{{ item.serviceName }}</span>
                 <p>{{ item.orderNo }} · {{ item.checkIn }} 至 {{ item.checkOut }}</p>
@@ -105,7 +107,7 @@ function detailLocation(item) {
       </div>
     </section>
 
-    <section v-if="snapshot" class="fulfillment-bookings" aria-labelledby="fulfillment-bookings">
+    <section v-if="snapshot" class="fulfillment-bookings" aria-labelledby="fulfillment-bookings" data-page-enter="body">
       <h2 id="fulfillment-bookings">预约进度</h2>
       <nav class="actions" aria-label="预约状态">
         <RouterLink class="button button-quiet" :to="{ name: 'institution-orders', query: { status: 'AWAITING_PAYMENT' } }">

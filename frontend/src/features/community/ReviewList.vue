@@ -35,12 +35,12 @@ function submit() {
 </script>
 <template>
   <section id="institution-reviews" class="work-section" tabindex="-1">
-    <component :is="institutionId ? 'h2' : 'h1'" tabindex="-1">{{ institutionId ? '寄养评价' : '评价管理' }}</component>
+    <component :is="institutionId ? 'h2' : 'h1'" tabindex="-1" :data-page-enter="institutionId ? null : 'shell'">{{ institutionId ? '寄养评价' : '评价管理' }}</component>
     <WriteState :error="write.error.value" :notice="write.notice.value" />
-    <ReadState :pending="reviews.pending.value" :error="reviews.error.value" @retry="reviews.reload">
+    <ReadState :page-entrance="!institutionId" :pending="reviews.pending.value" :error="reviews.error.value" @retry="reviews.reload">
       <p v-if="!reviews.data.value?.items.length">暂无寄养评价。</p>
       <ul v-else class="records plain-list">
-        <li v-for="review in reviews.data.value.items" :key="review.id">
+        <li v-for="review in reviews.data.value.items" :key="review.id" :data-page-enter="institutionId ? null : 'row'">
           <ReviewContent :review="review" />
           <template v-if="!institutionId && !review.reply">
             <form v-if="active === review.id" class="work-form" @submit.prevent="submit">

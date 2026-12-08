@@ -14,7 +14,7 @@ import org.apache.ibatis.annotations.Update;
 public interface InstitutionReviewMapper {
     String FIELDS = """
             id, institution_id, submission_no, submitted_by, submitted_at, CAST(profile_snapshot AS CHAR) AS profile_snapshot,
-            status, reviewer_id, reviewed_at, review_note
+            status, reviewer_id, reviewed_at, review_note, review_type, CAST(previous_location AS CHAR) AS previous_location
             """;
 
     @Select("SELECT " + FIELDS + " FROM institution_review WHERE id = #{id}")
@@ -22,6 +22,20 @@ public interface InstitutionReviewMapper {
 
     @Select("SELECT " + FIELDS + " FROM institution_review WHERE id = #{id} FOR UPDATE")
     InstitutionReviewEntity lock(long id);
+
+    @Select("SELECT " + FIELDS + " FROM institution_review WHERE institution_id = #{institutionId}"
+            + " AND review_type = 'LOCATION_CHANGE' ORDER BY submission_no DESC LIMIT 1")
+    InstitutionReviewEntity latestLocationChange(long institutionId);
+
+    @Select("SELECT " + FIELDS + " FROM institution_review WHERE institution_id = #{institutionId}"
+            + " AND review_type = 'ONBOARDING' AND submission_no < #{submissionNo} ORDER BY submission_no DESC LIMIT 1")
+    InstitutionReviewEntity previousOnboarding(long institutionId, int submissionNo);
+
+    @Select("""
+            SELECT EXISTS(SELECT 1 FROM foster_order WHERE institution_id = #{institutionId}
+                AND status IN ('PENDING_CONFIRMATION', 'AWAITING_PAYMENT', 'CONFIRMED', 'CHECKED_IN', 'REFUND_PENDING'))
+            """)
+    boolean hasOpenOrders(long institutionId);
 
     @Select("SELECT " + FIELDS + " FROM institution_review WHERE institution_id = #{institutionId} ORDER BY submission_no DESC")
     IPage<InstitutionReviewEntity> history(IPage<InstitutionReviewEntity> page, long institutionId);
@@ -37,6 +51,12 @@ public interface InstitutionReviewMapper {
             VALUES (#{institutionId}, #{sequence}, #{actorId}, CAST(#{snapshot} AS JSON))
             """)
     int insert(long institutionId, int sequence, long actorId, String snapshot);
+
+    @Insert("""
+            INSERT INTO institution_review (institution_id, submission_no, submitted_by, profile_snapshot, review_type, previous_location)
+            VALUES (#{institutionId}, #{sequence}, #{actorId}, CAST(#{snapshot} AS JSON), 'LOCATION_CHANGE', CAST(#{previous} AS JSON))
+            """)
+    int insertLocationChange(long institutionId, int sequence, long actorId, String snapshot, String previous);
 
     @Insert("""
             INSERT INTO institution_document (institution_review_id, document_type, file_id)

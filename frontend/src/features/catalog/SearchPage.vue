@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, h, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LocateFixed, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-vue-next'
 import { useRead } from '@/shared/composables/request'
@@ -7,8 +7,9 @@ import { ApiError } from '@/shared/api/api-error'
 import { pageNumber, species } from '@/shared/lib/fields'
 import StatusBlock from '@/shared/ui/StatusBlock.vue'
 import PageLinks from '@/shared/ui/PageLinks.vue'
+import { convertGps, GCJ02 } from '@/shared/maps/amap'
 import { searchInstitutions } from './api'
-import { activeFilters, emptyFilters, filtersFrom, filterError, ratingOptions, setCoordinates, sortOptions } from './stay-query'
+import { activeFilters, areaKeys, clearGeo, emptyFilters, filtersFrom, filterError, hasLegacyCoordinates, mapBounds, nearbyKeys, ratingOptions, sortOptions } from './stay-query'
 import InstitutionCard from './InstitutionCard.vue'
 import InstitutionQuickView from './InstitutionQuickView.vue'
 
@@ -19,13 +20,22 @@ const InstitutionMap = defineAsyncComponent({
 })
 const route = useRoute()
 const router = useRouter()
-const mapVisible = ref(false)
+const mapVisible = ref(Boolean(mapBounds(filtersFrom(route.query))))
+const mapReady = ref(false)
+const locationView = ref(null)
+const highlighted = ref(null)
+const nearbyRadius = ref('5')
+const locationFeedback = ref('')
 const filtersOpen = ref(false)
 const locating = ref(false)
 const feedback = ref('')
 const selected = ref(null)
+const mapToggle = ref(null)
+let previewTrigger
+let disposed = false
 const draft = reactive({ ...emptyFilters })
 const filters = computed(() => filtersFrom(route.query))
+const bounds = computed(() => mapBounds(filters.value))
 const filter = computed(() => ({ ...filters.value, page: pageNumber(route.query.page), pageSize: 20 }))
 const dates = computed(() => ({ checkIn: filters.value.checkIn || undefined, checkOut: filters.value.checkOut || undefined }))
 const chips = computed(() => activeFilters(filters.value))
@@ -56,49 +66,99 @@ const { data, pending, error, reload } = useRead(filter, (value, signal) => {
 const toPage = (page) => ({ name: 'institutions', query: { ...parameters(filters.value), page } })
 const detailLink = (item) => ({ name: 'institution-detail', params: { id: item.id }, query: dates.value })
 
-function search() {
-  feedback.value = filterError(draft)
+function applyFilters(value) {
+  feedback.value = filterError(value)
   if (feedback.value) {
     filtersOpen.value = true
     return
   }
   filtersOpen.value = false
-  const query = parameters(draft)
+  const query = parameters(value)
   if (router.resolve({ name: 'institutions', query }).fullPath === route.fullPath) reload()
   else router.push({ name: 'institutions', query })
 }
 
+function search() {
+  const next = { ...draft }
+  if (nearbyKeys.some((key) => next[key])) {
+    clearGeo(next, areaKeys)
+    next.coordinateSystem = GCJ02
+  }
+  applyFilters(next)
+}
+
 function clearFilters() {
+  locationView.value = null
   Object.assign(draft, emptyFilters)
   search()
 }
 
 function removeChip(chip) {
   const next = { ...filters.value }
-  for (const key of chip.keys) next[key] = emptyFilters[key]
+  clearGeo(next, chip.keys)
+  if (chip.keys.includes('longitude')) locationView.value = null
   router.push({ name: 'institutions', query: parameters(next) })
 }
 
-function locate() {
+async function locate() {
   if (!navigator.geolocation) {
-    feedback.value = '浏览器无法定位。可手动填入坐标，或按城市查找。'
+    locationFeedback.value = '浏览器无法定位。可手填高德坐标，或按城市查找。'
     return
   }
   locating.value = true
-  feedback.value = ''
-  navigator.geolocation.getCurrentPosition((position) => {
-    setCoordinates(draft, position)
+  locationFeedback.value = ''
+  try {
+    const { coords } = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 }))
+    if (disposed) return
+    const point = await convertGps([coords.longitude, coords.latitude])
+    if (disposed) return
+    const next = { ...filters.value }
+    clearGeo(next, areaKeys)
+    Object.assign(next, { longitude: point[0].toFixed(6), latitude: point[1].toFixed(6),
+      radiusKm: nearbyRadius.value, coordinateSystem: GCJ02, sort: 'DISTANCE' })
+    locationView.value = point
+    mapVisible.value = true
+    applyFilters(next)
+  } catch {
+    locationFeedback.value = '无法获取或转换当前位置。可手填高德坐标，或继续按城市查找。'
+  } finally {
     locating.value = false
-  }, () => {
-    feedback.value = '定位失败。可手动填入坐标，或继续按城市查找。'
-    locating.value = false
-  }, { timeout: 8000 })
+  }
 }
 
-function useMapCenter(coordinates) {
-  Object.assign(draft, coordinates)
-  if (draft.sort !== 'DISTANCE' && !draft.radiusKm) draft.sort = 'DISTANCE'
-  search()
+onBeforeUnmount(() => { disposed = true })
+
+function searchArea(area) {
+  const next = { ...filters.value }
+  clearGeo(next, nearbyKeys)
+  locationView.value = null
+  applyFilters({ ...next, ...area, coordinateSystem: GCJ02 })
+}
+
+function toggleMap() {
+  mapVisible.value = !mapVisible.value
+  if (!mapVisible.value) {
+    mapReady.value = false
+    highlighted.value = null
+  }
+}
+
+function openPreview(item, trigger) {
+  previewTrigger = trigger
+  selected.value = item
+}
+
+async function closePreview() {
+  selected.value = null
+  await nextTick()
+  const trigger = previewTrigger?.isConnected ? previewTrigger : mapToggle.value
+  trigger?.focus({ preventScroll: true })
+  previewTrigger = null
+}
+
+function clearCardHighlight(event, id) {
+  if ((!event.relatedTarget || !(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget))
+    && highlighted.value === id) highlighted.value = null
 }
 </script>
 
@@ -181,13 +241,10 @@ function useMapCenter(coordinates) {
           <details class="location-fields" :open="draft.sort === 'DISTANCE' || !!draft.radiusKm">
             <summary>距离筛选与定位</summary>
             <div class="location-grid">
-              <label class="sub-field">经度<input v-model.trim="draft.longitude" inputmode="decimal" pattern="-?[0-9]{1,3}(\.[0-9]{1,6})?" /></label>
-              <label class="sub-field">纬度<input v-model.trim="draft.latitude" inputmode="decimal" pattern="-?[0-9]{1,2}(\.[0-9]{1,6})?" /></label>
+              <label class="sub-field">高德经度<input v-model.trim="draft.longitude" inputmode="decimal" pattern="-?[0-9]{1,3}(\.[0-9]{1,6})?" /></label>
+              <label class="sub-field">高德纬度<input v-model.trim="draft.latitude" inputmode="decimal" pattern="-?[0-9]{1,2}(\.[0-9]{1,6})?" /></label>
               <label class="sub-field location-radius">搜索半径（公里）<input v-model.trim="draft.radiusKm" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?" /></label>
             </div>
-            <button type="button" class="button button-quiet locate-button" :disabled="locating" @click="locate">
-              <LocateFixed :size="17" aria-hidden="true" />{{ locating ? '正在定位…' : '使用当前位置' }}
-            </button>
           </details>
 
           <p v-if="feedback" class="field-error" role="alert">{{ feedback }}</p>
@@ -199,42 +256,67 @@ function useMapCenter(coordinates) {
         <div class="results-toolbar">
           <h2 id="catalog-results-title">搜索结果<span v-if="data" class="result-count"> · {{ data.total }} 家</span></h2>
           <div class="results-actions">
-            <button class="button button-quiet" type="button" :aria-expanded="mapVisible" @click="mapVisible = !mapVisible">
-              <MapIcon :size="17" aria-hidden="true" />{{ mapVisible ? '收起地图' : '显示地图' }}
+            <div class="nearby-controls">
+              <select v-model="nearbyRadius" aria-label="附近搜索半径" :disabled="locating">
+                <option value="3">3 公里</option><option value="5">5 公里</option><option value="10">10 公里</option>
+              </select>
+              <button type="button" class="button button-quiet" :disabled="locating" @click="locate">
+                <LocateFixed :size="17" aria-hidden="true" /> {{ locating ? '正在定位…' : '查找附近' }}
+              </button>
+            </div>
+            <button ref="mapToggle" class="button button-quiet" type="button" :aria-expanded="mapVisible" @click="toggleMap">
+              <MapIcon :size="17" aria-hidden="true" />
+              <span v-if="mapVisible && mapReady" class="map-toggle-mobile">返回列表</span>
+              <span :class="{ 'map-toggle-desktop': mapVisible && mapReady }">{{ mapVisible ? '收起地图' : '显示地图' }}</span>
             </button>
           </div>
         </div>
 
+        <p v-if="locationFeedback" class="location-feedback" role="status">{{ locationFeedback }}</p>
+        <p v-if="hasLegacyCoordinates(route.query)" class="location-feedback" role="status">已忽略旧链接的坐标。可重新定位或选择地图区域，其他筛选已保留。</p>
         <ul v-if="chips.length" class="active-chips" aria-label="已应用的筛选">
           <li v-for="chip in chips" :key="chip.key">
             <button type="button" :aria-label="'移除筛选 ' + chip.label" @click="removeChip(chip)">{{ chip.label }}<X :size="14" aria-hidden="true" /></button>
           </li>
         </ul>
 
-        <InstitutionMap v-if="mapVisible" :items="data?.items || []" :dates="dates" @center="useMapCenter" />
+        <div class="results-layout" :class="{ 'with-map': mapVisible && mapReady }">
+          <InstitutionMap v-if="mapVisible" :items="data?.items ?? null" :bounds="bounds" :location-view="locationView"
+            :highlighted="highlighted" @area="searchArea" @open="openPreview" @highlight="highlighted = $event"
+            @ready="mapReady = $event" />
 
-        <div v-if="pending" class="card-grid" aria-busy="true">
-          <p class="visually-hidden" role="status">正在读取…</p>
-          <div v-for="index in 6" :key="index" class="card-skeleton" aria-hidden="true"><span /><i /><i /><i /></div>
+          <div class="results-list">
+            <div v-if="pending" class="card-grid" aria-busy="true">
+              <p class="visually-hidden" role="status">正在读取…</p>
+              <div v-for="index in 6" :key="index" class="card-skeleton" aria-hidden="true"><span /><i /><i /><i /></div>
+            </div>
+            <StatusBlock v-else-if="error" kind="error" :title="error.status === 404 ? '资源不存在或无法访问' : '读取失败'" :message="error.message" :request-id="error.requestId">
+              <button type="button" class="button button-quiet" @click="reload">重试</button>
+            </StatusBlock>
+            <template v-else-if="data">
+              <StatusBlock v-if="!data.items.length" title="这一页没有寄养机构" message="试试调整日期或其他筛选条件。">
+                <button v-if="chips.length" type="button" class="button button-quiet" @click="clearFilters">清除全部筛选</button>
+              </StatusBlock>
+              <ul v-else class="card-grid" aria-label="机构列表">
+                <li v-for="item in data.items" :key="item.id" :class="{ 'map-highlighted': highlighted === item.id }"
+                  @pointerenter="highlighted = item.id" @pointerleave="clearCardHighlight($event, item.id)"
+                  @focusin="highlighted = item.id" @focusout="clearCardHighlight($event, item.id)">
+                  <InstitutionCard :item="item" :to="detailLink(item)" @open="openPreview" />
+                </li>
+              </ul>
+            </template>
+          </div>
+          <p v-if="mapVisible && mapReady && pending" class="map-mobile-status" role="status">正在读取寄养机构…</p>
+          <p v-else-if="mapVisible && mapReady && data && !data.items.length" class="map-mobile-status" role="status">当前没有匹配的机构。可调整筛选或重新选择区域。</p>
+          <div v-else-if="mapVisible && mapReady && error" class="map-mobile-status">
+            <p role="status">{{ error.message }}</p><button type="button" class="button button-quiet" @click="reload">重试</button>
+          </div>
         </div>
-        <StatusBlock v-else-if="error" kind="error" :title="error.status === 404 ? '资源不存在或无法访问' : '读取失败'" :message="error.message" :request-id="error.requestId">
-          <button type="button" class="button button-quiet" @click="reload">重试</button>
-        </StatusBlock>
-        <template v-else-if="data">
-          <StatusBlock v-if="!data.items.length" title="这一页没有寄养机构" message="试试调整日期或其他筛选条件。">
-            <button v-if="chips.length" type="button" class="button button-quiet" @click="clearFilters">清除全部筛选</button>
-          </StatusBlock>
-          <ul v-else class="card-grid" aria-label="机构列表">
-            <li v-for="item in data.items" :key="item.id">
-              <InstitutionCard :item="item" :to="detailLink(item)" @open="selected = $event" />
-            </li>
-          </ul>
-          <PageLinks :result="data" :to-page="toPage" />
-        </template>
+        <PageLinks v-if="data" :result="data" :to-page="toPage" />
       </section>
     </div>
 
-    <InstitutionQuickView v-if="selected" :key="selected.id" :item="selected" :dates="dates" @close="selected = null" />
+    <InstitutionQuickView v-if="selected" :key="selected.id" :item="selected" :dates="dates" @close="closePreview" />
   </section>
 </template>
 
@@ -315,7 +397,6 @@ function useMapCenter(coordinates) {
 .location-fields summary { font-size: .92rem; }
 .location-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: .65rem; }
 .location-radius { grid-column: 1 / -1; }
-.locate-button { gap: .35rem; width: 100%; margin-top: .65rem; }
 .filter-submit { width: 100%; }
 
 .results-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
@@ -340,7 +421,28 @@ function useMapCenter(coordinates) {
   cursor: pointer;
 }
 .active-chips button:hover { border-color: var(--accent); }
-.catalog-results :deep(.catalog-map) { margin-block: 1rem 0; }
+.nearby-controls { display: flex; align-items: center; gap: .35rem; }
+.nearby-controls select { width: auto; }
+.location-feedback { margin-top: .55rem; font-size: .88rem; color: var(--muted); }
+.results-layout { display: grid; min-width: 0; gap: 1rem; margin-top: 1rem; }
+.results-list { min-width: 0; }
+.results-list .card-grid { margin-top: 0; }
+.map-mobile-status, .map-toggle-mobile { display: none; }
+.map-highlighted :deep(.institution-card) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 70rem) {
+  .results-layout.with-map { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+  .with-map :deep(.catalog-map) { grid-area: 1 / 2; position: sticky; top: calc(var(--header-height) + .75rem); }
+  .with-map .results-list { grid-area: 1 / 1; }
+  .with-map .card-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 44rem) {
+  .results-actions { gap: .35rem; }
+  .nearby-controls select { width: 5.25rem; padding-inline: .5rem; }
+  .map-toggle-mobile { display: inline; }
+  .map-toggle-desktop { display: none; }
+  .with-map .results-list { display: none; }
+  .map-mobile-status { display: block; font-size: .9rem; }
+}
 .catalog-results > .status-block { margin-top: 1.2rem; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
 .card-grid > li { display: flex; min-width: 0; }

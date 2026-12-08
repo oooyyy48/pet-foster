@@ -43,7 +43,7 @@ for (const width of [390, 1280]) {
     const fileId = (await upload.json()).data.id
     const facility = await send(request, 'POST', '/institution/review-submissions', {
       profile: { name: '阶段三寄养 ' + randomUUID().slice(0, 8), description: '独立联调', cityCode: '310101', address: '联调路',
-        longitude: '121.47', latitude: '31.23', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
+        longitude: '121.47', latitude: '31.23', coordinateSystem: 'GCJ02', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
       documents: [{ fileId, documentType: 'BUSINESS_LICENSE' }],
     }, ownerToken, 201)
     await send(request, 'PATCH', '/admin/institutions/reviews/' + facility.id, { decision: 'APPROVED', note: '同意' }, adminToken)

@@ -46,7 +46,7 @@ function heroLabel(order) {
 </script>
 
 <template>
-  <header class="home-heading">
+  <header class="home-heading" data-page-enter="shell">
     <div>
       <h1>我的寄养</h1>
       <p>{{ accountName }}，从预约到照护，每一步都在这里。</p>
@@ -54,9 +54,9 @@ function heroLabel(order) {
     <RouterLink class="button button-primary" :to="{ name: 'institutions' }">查找寄养机构</RouterLink>
   </header>
 
-  <ReadState :pending="orders.pending.value && !orders.data.value" :error="orders.error.value" @retry="orders.reload">
+  <ReadState page-entrance :pending="orders.pending.value && !orders.data.value" :error="orders.error.value" @retry="orders.reload">
     <template v-if="orders.data.value">
-      <article v-if="featuredOrder" class="care-feature" :class="'is-' + customerOrderTone(featuredOrder.status)">
+      <article v-if="featuredOrder" class="care-feature" data-page-enter="body" :class="'is-' + customerOrderTone(featuredOrder.status)">
         <div class="care-identity">
           <span class="care-pet-mark" aria-hidden="true">{{ petInitial(featuredOrder.petName) }}</span>
           <div>
@@ -106,7 +106,7 @@ function heroLabel(order) {
       </div>
 
       <ul v-if="taskCount" class="task-list">
-        <li v-for="order in groups.tasks.slice(0, 3)" :key="order.id">
+        <li v-for="order in groups.tasks.slice(0, 3)" :key="order.id" data-page-enter="row">
           <RouterLink :to="orderTarget(order)" class="task-row">
             <span class="task-mark" :class="'is-' + customerOrderTone(order.status)" aria-hidden="true"></span>
             <span class="task-copy">
@@ -127,7 +127,7 @@ function heroLabel(order) {
     </section>
 
     <aside class="home-aside">
-      <section class="aside-section" aria-labelledby="pets-heading">
+      <section class="aside-section" aria-labelledby="pets-heading" :data-page-enter="pets.data.value?.items.length ? 'body' : null">
         <div class="section-heading compact">
           <h2 id="pets-heading">我的宠物</h2>
           <RouterLink :to="{ name: 'customer-pets' }">管理</RouterLink>
@@ -148,7 +148,7 @@ function heroLabel(order) {
         </ReadState>
       </section>
 
-      <section class="aside-section" aria-labelledby="favorites-heading">
+      <section class="aside-section" aria-labelledby="favorites-heading" :data-page-enter="favorites.data.value?.items.length ? 'body' : null">
         <div class="section-heading compact">
           <h2 id="favorites-heading">收藏的机构</h2>
           <RouterLink :to="{ name: 'customer-favorites' }">查看全部</RouterLink>

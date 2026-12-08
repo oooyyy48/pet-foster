@@ -18,6 +18,7 @@ public record InstitutionProfileRequest(
         @NotBlank @Size(max = 255) String address,
         @NotNull @DecimalMin("-180") @DecimalMax("180") @Digits(integer = 3, fraction = 6) BigDecimal longitude,
         @NotNull @DecimalMin("-90") @DecimalMax("90") @Digits(integer = 2, fraction = 6) BigDecimal latitude,
+        @Pattern(regexp = "GCJ02|LEGACY_UNVERIFIED") String coordinateSystem,
         @NotBlank @Size(max = 64) String timeZone,
         @NotBlank @Size(max = 80) String contactName,
         @NotBlank @Size(max = 32) String contactPhone,

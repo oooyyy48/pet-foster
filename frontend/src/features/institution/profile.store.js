@@ -15,13 +15,13 @@ export const useInstitutionProfile = defineStore('institution-profile', () => {
     request = undefined
   }
 
-  async function load() {
+  async function load({ force = false } = {}) {
     const activeVersion = session.current().version
     if (version !== activeVersion) {
       reset()
       version = activeVersion
     }
-    if (profile.value !== undefined) return profile.value
+    if (!force && profile.value !== undefined) return profile.value
     if (!request) {
       request = getProfile().catch((error) => {
         if (error.status === 404 && error.code === 'NOT_FOUND') return null

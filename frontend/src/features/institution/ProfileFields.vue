@@ -1,5 +1,6 @@
 <script setup>
 import { days } from './fields'
+import LocationFields from './LocationFields.vue'
 
 const form = defineModel({ type: Object, required: true })
 defineProps({ approved: Boolean })
@@ -8,10 +9,7 @@ defineProps({ approved: Boolean })
 <template>
   <div class="field-grid">
     <label class="form-field">机构名称<input v-model.trim="form.name" required maxlength="120" /></label>
-    <label class="form-field">城市编码<input v-model.trim="form.cityCode" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="例如 310101" /></label>
-    <label class="form-field field-wide">地址<input v-model.trim="form.address" required maxlength="255" /></label>
-    <label class="form-field">经度<input v-model="form.longitude" type="number" required min="-180" max="180" step="0.000001" /></label>
-    <label class="form-field">纬度<input v-model="form.latitude" type="number" required min="-90" max="90" step="0.000001" /></label>
+    <LocationFields v-model="form" :readonly="approved" />
     <label class="form-field">时区<input v-model.trim="form.timeZone" :readonly="approved" required maxlength="64" placeholder="Asia/Shanghai" /></label>
     <label class="form-field">联系人<input v-model.trim="form.contactName" required maxlength="80" /></label>
     <label class="form-field">联系电话<input v-model.trim="form.contactPhone" required type="tel" maxlength="32" /></label>

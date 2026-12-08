@@ -41,7 +41,7 @@ function previewLabel(queue, item) {
 
 <template>
   <section class="admin-dash-queue" aria-labelledby="dash-queue-title">
-    <header class="admin-dash-section-head">
+    <header class="admin-dash-section-head" data-page-enter="shell">
       <div>
         <h2 id="dash-queue-title">当前待办</h2>
         <p>当前积压，不随下方日期范围变化。</p>
@@ -58,7 +58,7 @@ function previewLabel(queue, item) {
       <p v-if="queuesEmpty && counts && !exceptionsPresent" class="admin-dash-empty">当前没有待处理事项。</p>
       <p v-else-if="queuesEmpty" class="admin-dash-empty">当前没有待审机构、待审退款或未结投诉。</p>
       <ul class="admin-dash-queue-list">
-        <li v-for="queue in queues" :key="queue.key">
+        <li v-for="queue in queues" :key="queue.key" data-page-enter="row">
           <RouterLink :to="{ name: queue.route, query: queue.query }" class="admin-dash-queue-link"
             :class="{ 'has-backlog': overview[queue.key] > 0 }">
             <component :is="queue.icon" class="admin-dash-queue-icon" :size="18" aria-hidden="true" />

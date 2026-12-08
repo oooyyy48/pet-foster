@@ -23,7 +23,33 @@ npm run preview
 
 生产构建输出到 `dist/`。部署时先把 `/api/v1/**` 转给后端，其他前端路由按 history 模式回退到 `index.html`。独立 API 域名可用 `VITE_API_BASE_URL` 指定完整 API 前缀，并在后端配置 `CORS_ALLOWED_ORIGINS`。邮箱、电话、版权及备案从 `.env.local` 或部署环境读取，空配置会省略相应内容。
 
-地图使用 Leaflet。设置 `VITE_MAP_TILE_URL` 为带 `{z}/{x}/{y}` 的 XYZ 图块地址，并提供对应的 `VITE_MAP_ATTRIBUTION`。图块应兼容 Web Mercator，机构经纬度和浏览器定位按 WGS 84 使用。点位只来自搜索结果当前页。底图未配置、加载失败或定位被拒绝时，列表与其他筛选仍可使用。
+### 高德地图配置
+
+1. 在高德开放平台创建 **Web 端（JS API）** 应用，配置实际访问域名白名单。将 JS API Key 放入前端构建环境的 `VITE_AMAP_KEY`；该 Key 会随应用交付给浏览器。**安全密钥**只用于代理，不添加 `VITE_` 前缀，不提交到仓库。
+2. 本地可在未跟踪的 `.env.local` 中设置 `AMAP_SECURITY_JS_CODE`，由 Vite 开发服务器提供同源代理。生产环境采用下方反向代理配置，不依赖 Vite，也不直接在页面注入安全密钥。
+3. 在 HTTPS 部署域名实测底图、地址联想与反查、GPS 转换，以及一个已核对的机构点位。按覆盖地区和实际用途核对供应商授权及配额。地图未配置或加载失败时保留列表、手填位置与文字审核；浏览器不允许定位时保留其他筛选。
+
+生产 Nginx 示例（放入站点 `server`，位于 SPA 回退之外；`$amap_jscode` 由部署系统单独注入，示例不含密钥）：
+
+```nginx
+location /_AMapService/v4/map/styles {
+    set $args "$args&jscode=$amap_jscode";
+    proxy_ssl_server_name on;
+    proxy_pass https://webapi.amap.com/v4/map/styles;
+}
+location /_AMapService/v3/vectormap {
+    set $args "$args&jscode=$amap_jscode";
+    proxy_ssl_server_name on;
+    proxy_pass https://fmap01.amap.com/v3/vectormap;
+}
+location /_AMapService/ {
+    set $args "$args&jscode=$amap_jscode";
+    proxy_ssl_server_name on;
+    proxy_pass https://restapi.amap.com/;
+}
+```
+
+代理仅转发到固定高德域名；部署时启用限流，不在访问日志里记录该路径的地址、坐标或代理注入的密钥。地图仅标记当前页的已复核机构；区域和附近搜索互相替换，仍使用同一套城市、日期、价格等筛选。
 
 ## 浏览器联调
 
@@ -46,7 +72,7 @@ npm run test:e2e
 
 浏览器验收覆盖两种注册、三角色登录与刷新、同角色回跳、跨角色 403、404、退出、四种机构状态、过期会话及停用后的单次登录跳转。Playwright 使用独立浏览器上下文。真实接口样例保留响应结构、媒体元数据和写入字段，账号、手机号、资源 ID 已替换。带偏移的离店时间通过 JSON 绑定后进入业务层并返回预期的资源 404，缺少偏移的值返回 400。设置 `E2E_SAMPLE_FILE` 可另存样例。 [脱敏接口样例](./tests/fixtures/stage1-real-api.json)
 
-阶段 2 的三角色联调从机构上传图片和 PDF 开始，涵盖管理员驳回与通过、机构重提和历史、资料与环境图、套餐和日容量、公开详情、预约前补建宠物、资料编辑与归档。两晚区间分别验证第二晚未开放、容量为零和恢复可订。地图用测试图块验证点位和失败回退，正式供应商的图块和坐标对齐需在部署环境核对。 [阶段 2 联调测试](./tests/e2e/stage2.spec.js)
+阶段 2 的三角色联调从机构上传图片和 PDF 开始，涵盖管理员驳回与通过、机构重提和历史、资料与环境图、套餐和日容量、公开详情、预约前补建宠物、资料编辑与归档。两晚区间分别验证第二晚未开放、容量为零和恢复可订。浏览器地图测试拦截 SDK 脚本，不消耗真实配额。 [阶段 2 联调测试](./tests/e2e/stage2.spec.js)
 
 阶段 3 从机构详情选择套餐、宠物和日期，获取报价后提交预约。机构在「寄养预约」接单，用户回到「我的预约」查看付款截止时间。余额不足时可进入模拟钱包充值后返回同一订单。已付款用户从订单详情申请退款，管理员在「退款审核」填写决定，用户通过订单和钱包流水查看结果。 [阶段 3 联调测试](./tests/e2e/stage3.spec.js)
 

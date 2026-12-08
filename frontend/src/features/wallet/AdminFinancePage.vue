@@ -61,13 +61,13 @@ function publish() {
 
 <template>
   <div class="finance-page">
-    <header class="finance-heading">
+    <header class="finance-heading" data-page-enter="shell">
       <h1>{{ withdrawals ? '机构提现审核' : '平台收益' }}</h1>
       <p>{{ withdrawals ? '审核机构的模拟提现申请，查看冻结资金的处理结果。' : '查看已完结订单的平台抽成和机构到账。' }}</p>
     </header>
     <template v-if="!withdrawals">
       <ReadState v-if="!overview.data.value" :pending="overview.pending.value" :error="overview.error.value" @retry="overview.reload" />
-      <section v-else class="finance-balance" aria-label="筛选范围内的模拟收益">
+      <section v-else class="finance-balance" aria-label="筛选范围内的模拟收益" data-page-enter="body">
         <dl>
           <div><dt class="finance-inline"><CircleDollarSign :size="17" aria-hidden="true" /> 平台抽成</dt><dd><MoneyAmount :value="overview.data.value.commissionAmount" tone="in" /></dd></div>
           <div><dt>机构到账</dt><dd><MoneyAmount :value="overview.data.value.institutionAmount" tone="in" /></dd></div>
@@ -96,7 +96,7 @@ function publish() {
     </template>
     <section class="finance-section">
       <h2>{{ withdrawals ? '提现申请' : '抽成流水' }}</h2>
-      <FinanceFilters :draft="ledger.draft" :institutions="institutions.data.value || []" :status-options="statusOptions" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
+      <FinanceFilters :draft="ledger.draft" :institutions="institutions.data.value || []" :status-options="statusOptions" data-page-enter="shell" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
       <WriteState v-if="institutions.error.value || reviewWrite.notice.value" :error="institutions.error.value" :notice="reviewWrite.notice.value" />
       <FinanceLedger :query="ledger" :time-zone="overview.data.value?.timeZone" :withdrawals="withdrawals"
         :order-route="withdrawals ? '' : 'admin-order'" :empty="withdrawals ? '暂无符合条件的提现申请' : '暂无符合条件的抽成流水'">

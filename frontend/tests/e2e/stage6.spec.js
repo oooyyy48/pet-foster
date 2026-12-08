@@ -31,7 +31,7 @@ async function prepareOrder(request, customer, admin, password) {
   expect(upload.status()).toBe(201)
   const review = await apiData(request, 'POST', '/institution/review-submissions', {
     profile: { name: '阶段六寄养验收', description: '独立联调', cityCode: '310101', address: '联调路',
-      longitude: '121.47', latitude: '31.23', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
+      longitude: '121.47', latitude: '31.23', coordinateSystem: 'GCJ02', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
     documents: [{ fileId: (await upload.json()).data.id, documentType: 'BUSINESS_LICENSE' }],
   }, institution, 201)
   await apiData(request, 'PATCH', '/admin/institutions/reviews/' + review.id, { decision: 'APPROVED', note: '阶段六联调' }, staff)

@@ -52,10 +52,11 @@ function save() {
 
 <template>
   <RouterLink :to="{ name: 'institution-services' }">返回寄养套餐</RouterLink>
-  <h1>日容量</h1>
+  <h1 data-page-enter="shell">日容量</h1>
+  <span hidden :data-page-enter-state="serviceError || error ? 'settled' : loadingService || pending ? 'pending' : 'ready'" />
   <ReadState :pending="loadingService" :error="serviceError" private-resource @retry="reloadService">
     <p v-if="service">{{ service.name }} · 默认容量 {{ service.defaultCapacity }} · {{ zone }}</p>
-    <form class="work-form work-section" @submit.prevent="loadRange">
+    <form class="work-form work-section" data-page-enter="body" @submit.prevent="loadRange">
       <div class="actions">
         <label class="form-field">起始日期<input v-model="draft.checkIn" type="date" required /></label>
         <label class="form-field">截止日期（不含）<input v-model="draft.checkOut" type="date" required /></label>
@@ -82,7 +83,7 @@ function save() {
         <table>
           <caption>逐日容量</caption>
           <thead><tr><th>日期</th><th>开放状态</th><th>容量</th><th>已占</th><th>可用</th></tr></thead>
-          <tbody><tr v-for="day in data" :key="day.stayDate">
+          <tbody><tr v-for="day in data" :key="day.stayDate" data-page-enter="row">
             <th scope="row">{{ day.stayDate }}</th><td>{{ day.open ? '已开放' : '未开放' }}</td>
             <td>{{ day.open ? day.capacity : '—' }}</td><td>{{ day.reserved }}</td><td>{{ day.available }}</td>
           </tr></tbody>

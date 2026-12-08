@@ -48,9 +48,9 @@ function submit() {
 
 <template>
   <div class="finance-page">
-    <header class="finance-heading"><h1>机构钱包</h1><p>查看寄养订单结算、可用金额和模拟提现进度。</p></header>
+    <header class="finance-heading" data-page-enter="shell"><h1>机构钱包</h1><p>查看寄养订单结算、可用金额和模拟提现进度。</p></header>
     <ReadState v-if="!wallet.data.value" :pending="wallet.pending.value" :error="wallet.error.value" @retry="wallet.reload" />
-    <section v-else class="finance-balance" aria-label="机构余额">
+    <section v-else class="finance-balance" aria-label="机构余额" data-page-enter="body">
       <dl>
         <div><dt class="finance-inline"><Wallet :size="17" aria-hidden="true" /> 可用余额</dt><dd><MoneyAmount :value="wallet.data.value.availableBalance" /></dd></div>
         <div><dt>提现冻结</dt><dd><MoneyAmount :value="wallet.data.value.frozenBalance" /></dd></div>
@@ -73,7 +73,7 @@ function submit() {
     </form>
     <section class="finance-section">
       <h2>钱包流水</h2>
-      <FinanceFilters :draft="ledger.draft" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
+      <FinanceFilters :draft="ledger.draft" data-page-enter="shell" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
       <FinanceLedger :query="ledger" :time-zone="wallet.data.value?.timeZone" order-route="institution-order" />
     </section>
   </div>

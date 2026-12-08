@@ -37,17 +37,17 @@ function read(entry, open) {
 </script>
 
 <template>
-  <header class="page-heading"><h1>站内通知</h1><button class="button button-quiet" type="button" :disabled="inbox.pending.value" @click="refresh">刷新通知</button></header>
-  <label class="form-field compact-field">显示范围
+  <header class="page-heading" data-page-enter="shell"><h1>站内通知</h1><button class="button button-quiet" type="button" :disabled="inbox.pending.value" @click="refresh">刷新通知</button></header>
+  <label class="form-field compact-field" data-page-enter="shell">显示范围
     <select :value="filter.unreadOnly ? '1' : ''" @change="router.push({ query: { unread: $event.target.value || undefined } })">
       <option value="">全部通知</option><option value="1">仅未读</option>
     </select>
   </label>
   <WriteState :error="write.error.value" />
-  <ReadState :pending="inbox.pending.value && !inbox.data.value" :error="inbox.error.value" @retry="refresh">
+  <ReadState page-entrance :pending="inbox.pending.value && !inbox.data.value" :error="inbox.error.value" @retry="refresh">
     <StatusBlock v-if="!inbox.data.value?.items.length" :title="filter.unreadOnly ? '暂无未读通知' : '暂无站内通知'" />
     <ul v-else class="records plain-list">
-      <li v-for="entry in inbox.data.value.items" :key="entry.id" :data-notification-id="entry.id">
+      <li v-for="entry in inbox.data.value.items" :key="entry.id" :data-notification-id="entry.id" data-page-enter="row">
         <div class="page-heading"><h2>{{ entry.title }}</h2><span class="order-status">{{ entry.readAt ? '已读' : '未读' }}</span></div>
         <p class="preserve-lines">{{ entry.content }}</p>
         <p><time :datetime="entry.createdAt">{{ formatTime(entry.createdAt, 'Asia/Shanghai') }}</time></p>

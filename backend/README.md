@@ -46,6 +46,10 @@ try {
 
 V4 增加宠物照片关联，V5 增加模拟账务，V6 增加客服答复元数据及反馈。已经应用的脚本须保持原样，以便 Flyway 验证校验和。应用启动先完成 Flyway 迁移，再执行管理员初始化。LangGraph4j checkpoint 表仍由 saver 管理，`demo.sql` 可在本地迁移完成后按需导入。
 
+V11 给机构增加坐标系标记，既有经纬度数值不变，初始标记为 `LEGACY_UNVERIFIED`。这样的记录保留在普通列表和历史快照中，不参与地图标记、区域或距离筛选；机构可通过改址申请重新选点并复核。重新导入 `demo.sql` 不会覆盖已存在的机构位置；不要仅修改旧记录的坐标系标记来启用地图。
+
+公开搜索 `/api/v1/institutions` 的地理筛选使用 `coordinateSystem=GCJ02`。范围用 `west/south/east/north` 四个字段（不跨反经线），距离用 `longitude/latitude`，可搭配 `radiusKm`；两组不能同传。不带地理筛选的旧调用无需改动。新入驻的 `profile.coordinateSystem` 和改址请求的 `coordinateSystem` 均须为 `GCJ02`。已审核机构通过 `POST /api/v1/institution/location-change-requests` 送审，通过 `GET /api/v1/institution/location-change-requests/latest` 查询（无申请时 `data` 为 `null`）。审核仍走原有队列和详情；有未结束预约时通过请求返回 `409 LOCATION_CHANGE_HAS_OPEN_ORDERS`，申请保留待审。
+
 V7 增加接单截止时间与宠物日期冲突查询索引，迁移时为已有待确认预约设置两小时窗口。新预约须在创建后两小时内确认，且截至计划入住日结束。接单和付款共用超时扫描配置。
 
 预约网页提交时回传报价的 `quoteRevision`，价格或退款规则变化会返回 `QUOTE_CHANGED` 并重新报价。旧接口调用仍可省略该字段。同一宠物的有效预约不能有日期重叠，离店当天可开始下一笔预约。续住沿用原套餐与宠物，从原离店日创建一笔关联订单，按当时价格单独确认和支付。

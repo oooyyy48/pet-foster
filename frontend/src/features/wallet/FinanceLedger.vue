@@ -21,7 +21,8 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
 </script>
 
 <template>
-  <div class="finance-ledger" :aria-busy="query.pending.value">
+  <div class="finance-ledger" :aria-busy="query.pending.value"
+    :data-page-enter-state="query.visible.value ? 'ready' : query.pending.value ? 'pending' : 'settled'">
     <div class="finance-ledger-actions">
       <span v-if="query.visible.value" class="finance-count">共 <strong>{{ query.visible.value.total }}</strong> 条</span>
       <span v-else class="finance-count">流水记录</span>
@@ -40,13 +41,13 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
       </div>
     </div>
     <div v-else-if="!query.error.value && !rows().length && !query.pending.value" class="finance-ledger-message finance-empty" role="status">{{ empty }}</div>
-    <Transition name="finance-refresh" mode="out-in">
-      <div v-if="rows().length" :key="query.revision.value" class="finance-table">
+    <template v-if="rows().length">
+      <div class="finance-table">
         <div class="finance-head" aria-hidden="true">
           <span>交易</span><span>机构</span><span>时间</span><span class="is-end">金额</span><span class="is-end">状态</span>
         </div>
         <ul class="finance-rows plain-list" aria-label="流水">
-          <li v-for="(entry, index) in rows()" :key="entry.id" class="finance-row" :style="{ '--i': Math.min(index, 12) }">
+          <li v-for="entry in rows()" :key="entry.id" class="finance-row" data-page-enter="row">
             <div class="finance-identity">
               <span class="finance-type-icon" :data-tone="toneFor(entry)"><component :is="typeFor(entry)?.icon || ArrowUpRight" :size="19" aria-hidden="true" /></span>
               <div>
@@ -81,7 +82,7 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
           </li>
         </ul>
       </div>
-    </Transition>
+    </template>
     <FinancePager v-if="query.visible.value && !query.pending.value && !query.error.value" :result="query.visible.value" :to-page="query.toPage" />
   </div>
 </template>

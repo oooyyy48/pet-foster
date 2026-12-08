@@ -55,10 +55,10 @@ ON DUPLICATE KEY UPDATE account_id = wallet_account.account_id;
 -- 待审机构用于验收从后台审核到下单的完整流程。
 INSERT INTO institution (
     owner_account_id, name, description, city_code, address,
-    longitude, latitude, time_zone, contact_name, contact_phone, opening_hours
+    longitude, latitude, coordinate_system, time_zone, contact_name, contact_phone, opening_hours
 )
 SELECT @demo_institution_owner_id, '爪邻宠物寄养', '课程演示机构', '310100', '上海市演示路 9 号',
-       121.473701, 31.230416, 'Asia/Shanghai', '演示联系人', '19900009002',
+       121.478224, 31.228474, 'GCJ02', 'Asia/Shanghai', '演示联系人', '19900009002',
        JSON_OBJECT('MON', '09:00-18:00', 'TUE', '09:00-18:00', 'WED', '09:00-18:00',
                    'THU', '09:00-18:00', 'FRI', '09:00-18:00', 'SAT', '09:00-18:00', 'SUN', '09:00-18:00')
 WHERE @demo_institution_owner_id IS NOT NULL
@@ -71,7 +71,7 @@ SET @demo_institution_id = (
 INSERT INTO institution_review (institution_id, submission_no, submitted_by, profile_snapshot)
 SELECT i.id, 1, i.owner_account_id,
        JSON_OBJECT('name', i.name, 'description', i.description, 'cityCode', i.city_code,
-                   'address', i.address, 'longitude', i.longitude, 'latitude', i.latitude,
+                   'address', i.address, 'longitude', i.longitude, 'latitude', i.latitude, 'coordinateSystem', i.coordinate_system,
                    'timeZone', i.time_zone, 'contactName', i.contact_name,
                    'contactPhone', i.contact_phone, 'openingHours', i.opening_hours)
 FROM institution AS i

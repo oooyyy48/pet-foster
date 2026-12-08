@@ -40,4 +40,14 @@ public class NotificationOutboxService {
         outbox.notifyInstitution("institution-review:decided:" + reviewId, "机构审核结果",
                 approved ? "机构审核已通过。" : "机构审核已驳回，请查看审核意见。", reviewId, recipient);
     }
+
+    public void institutionLocationSubmitted(long reviewId) {
+        outbox.notifyAdministrators("institution-review:submitted:" + reviewId, "机构改址申请",
+                "有新的机构改址申请待审核。", reviewId);
+    }
+
+    public void institutionLocationReviewed(long reviewId, long recipient, boolean approved) {
+        outbox.notifyInstitution("institution-review:decided:" + reviewId, "机构改址审核结果",
+                approved ? "改址已通过，公开地址已更新。" : "改址未通过，仍按原址营业。请查看审核意见。", reviewId, recipient);
+    }
 }

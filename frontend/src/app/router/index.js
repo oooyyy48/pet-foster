@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { installGuards } from './guards'
+import { installPageEntrance } from './page-entrance'
 import { homeScroll, headerOffset, scrollHome } from '@/features/landing/home-scroll'
 
 const routes = [
@@ -74,7 +75,7 @@ const routes = [
       { path: 'finance', name: 'admin-finance', meta: { title: '平台收益', siteOwner: true }, component: () => import('@/features/wallet/AdminFinancePage.vue') },
       { path: 'finance/withdrawals', name: 'admin-finance-withdrawals', meta: { title: '机构提现审核', siteOwner: true }, props: { withdrawals: true }, component: () => import('@/features/wallet/AdminFinancePage.vue') },
       { path: 'accounts', name: 'admin-accounts', meta: { title: '账号管理' }, component: () => import('@/features/administration/AccountsPage.vue') },
-      { path: 'security', name: 'admin-security', meta: { title: '账号安全' }, component: () => import('@/features/auth/RecoveryCodeSettings.vue') },
+      { path: 'security', name: 'admin-security', meta: { title: '账号安全' }, props: { pageEntrance: true }, component: () => import('@/features/auth/RecoveryCodeSettings.vue') },
       { path: 'settings', name: 'admin-settings', meta: { title: '平台参数' }, component: () => import('@/features/administration/SettingsPage.vue') },
       {
         path: 'assistant',
@@ -133,6 +134,7 @@ export function makeRouter(pinia) {
     },
   })
   installGuards(router, pinia)
+  installPageEntrance(router)
   router.afterEach((to, from, failure) => {
     if (!failure) document.title = to.meta.title ? to.meta.title + ' · 爪爪邻居' : '爪爪邻居 · 宠物寄养'
   })

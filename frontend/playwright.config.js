@@ -14,6 +14,6 @@ export default defineConfig({
   webServer: {
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port ' + port + ' --strictPort --bypass-lock',
     url: baseURL,
-    env: { VITE_MAP_TILE_URL: 'https://tiles.test/{z}/{x}/{y}.png' },
+    env: { VITE_AMAP_KEY: 'playwright-amap-stub' },
   },
 })

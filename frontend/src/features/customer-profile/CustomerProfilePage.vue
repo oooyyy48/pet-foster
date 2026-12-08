@@ -102,9 +102,9 @@ function submit() {
 
 <template>
   <div class="profile-page">
-    <h1>个人资料</h1>
-    <ReadState :pending="pending" :error="error" @retry="reload">
-      <section v-if="data" class="profile-summary" aria-label="编辑个人资料">
+    <h1 data-page-enter="shell">个人资料</h1>
+    <ReadState page-entrance :pending="pending" :error="error" @retry="reload">
+      <section v-if="data" class="profile-summary" aria-label="编辑个人资料" data-page-enter="body">
         <div class="profile-avatar">
           <AccountAvatar :id="form.avatarFileId" :name="form.nickname || form.phone" role="img" aria-label="当前头像" />
           <input ref="input" type="file" hidden accept="image/jpeg,image/png,image/webp" @change="selectImage" />

@@ -4,6 +4,7 @@ import com.pawneighbors.foster.common.web.ApiResponse;
 import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.institution.dto.request.EnvironmentMediaRequest;
 import com.pawneighbors.foster.institution.dto.request.InstitutionProfileRequest;
+import com.pawneighbors.foster.institution.dto.request.InstitutionLocationRequest;
 import com.pawneighbors.foster.institution.dto.request.InstitutionSubmissionRequest;
 import com.pawneighbors.foster.institution.dto.response.InstitutionProfileResponse;
 import com.pawneighbors.foster.institution.dto.response.InstitutionReviewResponse;
@@ -50,6 +51,18 @@ public class InstitutionProfileController {
     public ApiResponse<InstitutionReviewResponse> submit(@AuthenticationPrincipal CurrentActor actor,
             @Valid @RequestBody InstitutionSubmissionRequest request) {
         return ApiResponse.success(reviews.submit(actor, request));
+    }
+
+    @PostMapping("/location-change-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<InstitutionReviewResponse> submitLocationChange(@AuthenticationPrincipal CurrentActor actor,
+            @Valid @RequestBody InstitutionLocationRequest request) {
+        return ApiResponse.success(reviews.submitLocationChange(actor, request));
+    }
+
+    @GetMapping("/location-change-requests/latest")
+    public ApiResponse<InstitutionReviewResponse> latestLocationChange(@AuthenticationPrincipal CurrentActor actor) {
+        return ApiResponse.success(reviews.latestLocationChange(actor));
     }
 
     @GetMapping("/review-submissions")

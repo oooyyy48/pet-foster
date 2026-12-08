@@ -163,7 +163,7 @@ function submit() {
 <template>
   <RouterLink v-if="fulfillmentReturn" :to="fulfillmentReturn">返回今日履约</RouterLink>
   <RouterLink v-else :to="{ name: role + '-orders', query: route.query, hash: role === 'admin' ? '' : '#order-row-' + id }">{{ role === 'admin' ? '返回平台订单' : '返回预约列表' }}</RouterLink>
-  <div class="page-heading">
+  <div class="page-heading" data-page-enter="shell">
     <h1>预约详情</h1>
     <div class="actions">
       <button v-if="role === 'customer' && order" class="button button-quiet" type="button"
@@ -173,10 +173,10 @@ function submit() {
   </div>
   <WriteState :error="consultation.error.value" />
   <WriteState :error="action.error.value" :notice="action.notice.value" />
-  <ReadState :pending="detail.pending.value && !order" :error="detail.error.value" private-resource @retry="detail.reload">
+  <ReadState page-entrance :pending="detail.pending.value && !order" :error="detail.error.value" private-resource @retry="detail.reload">
     <template v-if="order">
       <p v-if="quoted && quoted !== order.totalAmount" role="status" class="notice">提交时价格有变化。原报价 <MoneyAmount :value="quoted" />，当前订单金额 <MoneyAmount :value="order.totalAmount" />。</p>
-      <section v-if="role !== 'admin'" class="order-overview" aria-label="当前预约">
+      <section v-if="role !== 'admin'" class="order-overview" aria-label="当前预约" data-page-enter="body">
         <div class="page-heading">
           <div><h2>{{ order.petName || pet?.name || order.serviceName }}</h2>
             <p>{{ role === 'institution' ? order.customerName || '客户 #' + order.customerAccountId : order.institutionName }} · {{ order.serviceName }}</p></div>
@@ -203,7 +203,7 @@ function submit() {
           <strong>预约时的疫苗说明</strong> · {{ detail.data.value.careSnapshot.vaccinationNotes }}
         </p>
       </section>
-      <dl v-if="role === 'admin'" class="data-list">
+      <dl v-if="role === 'admin'" class="data-list" data-page-enter="body">
         <dt>机构 ID</dt><dd>{{ order.institutionId }}</dd>
         <dt>客户 ID</dt><dd>{{ order.customerAccountId }}</dd>
         <template v-if="order.payDeadlineAt"><dt>付款截止</dt><dd>{{ formatTime(order.payDeadlineAt, order.timeZone) }}</dd></template>
@@ -264,7 +264,7 @@ function submit() {
       </nav>
       <OrderConversation v-if="role !== 'admin'" :key="'messages-' + order.id + (route.hash === '#order-conversation')"
         :id="order.id" :time-zone="order.timeZone" :highlighted="route.hash === '#order-conversation'" />
-      <section v-if="pet" class="work-section order-pet-section" aria-labelledby="order-pet-heading">
+      <section v-if="pet" class="work-section order-pet-section" aria-labelledby="order-pet-heading" data-page-enter="body">
         <h2 id="order-pet-heading">寄养宠物</h2>
         <dl v-if="detail.data.value.careSnapshot" class="data-list">
           <dt>预约时的疫苗说明</dt><dd class="preserve-lines">{{ detail.data.value.careSnapshot.vaccinationNotes || '未填写' }}</dd>

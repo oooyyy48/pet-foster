@@ -23,7 +23,7 @@ public interface InstitutionSearchMapper {
 
     @Select("""
             SELECT i.id, i.owner_account_id, i.name, i.description, i.city_code, i.address,
-                   i.longitude, i.latitude, i.time_zone, CAST(i.opening_hours AS CHAR) AS opening_hours,
+                   i.longitude, i.latitude, i.coordinate_system, i.time_zone, CAST(i.opening_hours AS CHAR) AS opening_hours,
                    i.contact_name, i.contact_phone, i.status, i.rating_avg, i.rating_count
             FROM institution i JOIN account a ON a.id = i.owner_account_id
             WHERE i.id = #{id} AND

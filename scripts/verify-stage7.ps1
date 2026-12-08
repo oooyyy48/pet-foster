@@ -83,7 +83,7 @@ $envNames = @(
     'JWT_SECRET','UPLOAD_ROOT','DEMO_TOPUP_ENABLED','ORDER_TIMEOUT_JOB_ENABLED','NOTIFICATION_DELIVERY_ENABLED',
     'BOOTSTRAP_ADMIN_PHONE','BOOTSTRAP_ADMIN_PASSWORD','BOOTSTRAP_ADMIN_ASSISTANT_READ','BOOTSTRAP_SITE_OWNER',
     'DEEPSEEK_API_KEY','DEEPSEEK_BASE_URL','DEEPSEEK_MODEL','ASSISTANT_FAQ_MODE','PLATFORM_TIME_ZONE','MYSQL_PWD',
-    'API_PROXY_TARGET','VITE_API_BASE_URL','VITE_MAP_TILE_URL','E2E_REAL_API','E2E_STAGE6_REAL_API','E2E_STAGE3_TIMEOUT',
+    'API_PROXY_TARGET','VITE_API_BASE_URL','VITE_AMAP_KEY','E2E_REAL_API','E2E_STAGE6_REAL_API','E2E_STAGE3_TIMEOUT',
     'E2E_STAGE5_DB_PORT','E2E_ADMIN_PHONE','E2E_ADMIN_PASSWORD','E2E_STAGE6_ADMIN_PHONE','E2E_STAGE6_ADMIN_PASSWORD',
     'E2E_STAGE6_READER_PHONE','E2E_STAGE6_READER_PASSWORD','STAGE7_BASE_URL','STAGE7_CUSTOMER_PHONE','STAGE7_CUSTOMER_PASSWORD',
     'PW_STAGE7_CHANNEL','JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'
@@ -143,8 +143,8 @@ try {
     Invoke-Checked 'npm.cmd' @('run', 'lint')
     Invoke-Checked 'npm.cmd' @('test')
     $env:VITE_API_BASE_URL = '/api/v1'
-    # Real search tests replace this URL with a local fixture; it is not a deployment tile provider.
-    $env:VITE_MAP_TILE_URL = 'https://tiles.test/{z}/{x}/{y}.png'
+    # Browser tests intercept the SDK script and never use real provider credentials.
+    $env:VITE_AMAP_KEY = 'playwright-amap-stub'
     Invoke-Checked 'npm.cmd' @('run', 'build', '--', '--outDir', $dist)
 
     $env:DB_URL = "jdbc:mysql://127.0.0.1:$dbPort/pet_foster"

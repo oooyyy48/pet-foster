@@ -94,7 +94,7 @@ function submit() {
 }
 </script>
 <template>
-  <div class="page-heading">
+  <div class="page-heading" data-page-enter="shell">
     <h1>账号管理</h1>
     <button v-if="session.account?.siteOwner" class="button button-primary" type="button" :aria-expanded="creating"
       @click="creating ? closeCreation() : creating = true">创建管理员</button>
@@ -113,7 +113,7 @@ function submit() {
       </div>
     </fieldset>
   </form>
-  <form class="actions work-form" @submit.prevent="search">
+  <form class="actions work-form" data-page-enter="shell" @submit.prevent="search">
     <label class="form-field">手机号或昵称<input v-model.trim="draft.keyword" type="search" maxlength="80" /></label>
     <label class="form-field">角色<select v-model="draft.role"><option value="">全部角色</option><option v-for="(label, role) in roleName" :key="role" :value="role">{{ label }}</option></select></label>
     <label class="form-field">账号状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, status) in states" :key="status" :value="status">{{ label }}</option></select></label>
@@ -149,11 +149,11 @@ function submit() {
       </fieldset>
     </form>
   </section>
-  <ReadState :pending="accounts.pending.value" :error="accounts.error.value" @retry="accounts.reload">
+  <ReadState page-entrance :pending="accounts.pending.value" :error="accounts.error.value" @retry="accounts.reload">
     <StatusBlock v-if="!accounts.data.value?.items.length" title="暂无匹配账号" />
     <div v-else class="table-wrap work-section" tabindex="0" aria-label="账号列表">
       <table><caption>账号列表</caption><thead><tr><th scope="col">账号</th><th scope="col">角色</th><th scope="col">状态</th><th scope="col">最近登录</th><th scope="col">操作</th></tr></thead>
-        <tbody><tr v-for="item in accounts.data.value.items" :key="item.id">
+        <tbody><tr v-for="item in accounts.data.value.items" :key="item.id" data-page-enter="row">
           <th scope="row">{{ item.nickname || item.phone }}<p v-if="item.nickname">{{ item.phone }}</p></th>
           <td>{{ roleName[item.role] }}</td><td>{{ states[item.status] }}</td>
           <td>{{ formatTime(item.lastLoginAt, 'Asia/Shanghai') || '尚未登录' }}</td>

@@ -1,6 +1,7 @@
 package com.pawneighbors.foster.institution.mapper;
 
 import com.pawneighbors.foster.institution.dto.request.InstitutionProfileRequest;
+import com.pawneighbors.foster.institution.dto.request.InstitutionLocationRequest;
 import com.pawneighbors.foster.institution.entity.InstitutionEntity;
 import com.pawneighbors.foster.institution.model.InstitutionStatus;
 import java.util.List;
@@ -13,7 +14,7 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface InstitutionMapper {
     String FIELDS = """
-            id, owner_account_id, name, description, city_code, address, longitude, latitude, time_zone,
+            id, owner_account_id, name, description, city_code, address, longitude, latitude, coordinate_system, time_zone,
             contact_name, contact_phone, CAST(opening_hours AS CHAR) AS opening_hours, status, rating_avg, rating_count
             """;
 
@@ -31,19 +32,33 @@ public interface InstitutionMapper {
 
     @Insert("""
             INSERT INTO institution (owner_account_id, name, description, city_code, address, longitude, latitude,
-                                     time_zone, contact_name, contact_phone, opening_hours)
+                                     coordinate_system, time_zone, contact_name, contact_phone, opening_hours)
             VALUES (#{owner}, #{p.name}, #{p.description}, #{p.cityCode}, #{p.address}, #{p.longitude}, #{p.latitude},
-                    #{p.timeZone}, #{p.contactName}, #{p.contactPhone}, CAST(#{hours} AS JSON))
+                    'GCJ02', #{p.timeZone}, #{p.contactName}, #{p.contactPhone}, CAST(#{hours} AS JSON))
             """)
     int insert(long owner, InstitutionProfileRequest p, String hours);
 
     @Update("""
             UPDATE institution SET name = #{p.name}, description = #{p.description}, city_code = #{p.cityCode},
-                   address = #{p.address}, longitude = #{p.longitude}, latitude = #{p.latitude}, time_zone = #{p.timeZone},
+                   address = #{p.address}, longitude = #{p.longitude}, latitude = #{p.latitude},
+                   coordinate_system = 'GCJ02', time_zone = #{p.timeZone},
+                   contact_name = #{p.contactName}, contact_phone = #{p.contactPhone}, opening_hours = CAST(#{hours} AS JSON)
+            WHERE id = #{id}
+            """)
+    int updateOnboardingProfile(long id, InstitutionProfileRequest p, String hours);
+
+    @Update("""
+            UPDATE institution SET name = #{p.name}, description = #{p.description},
                    contact_name = #{p.contactName}, contact_phone = #{p.contactPhone}, opening_hours = CAST(#{hours} AS JSON)
             WHERE id = #{id}
             """)
     int updateProfile(long id, InstitutionProfileRequest p, String hours);
+
+    @Update("""
+            UPDATE institution SET city_code = #{p.cityCode}, address = #{p.address}, longitude = #{p.longitude},
+                   latitude = #{p.latitude}, coordinate_system = 'GCJ02' WHERE id = #{id}
+            """)
+    int updateLocation(long id, InstitutionLocationRequest p);
 
     @Update("UPDATE institution SET rating_sum = rating_sum + #{stars}, rating_count = rating_count + 1 WHERE id = #{id}")
     int addRating(long id, int stars);

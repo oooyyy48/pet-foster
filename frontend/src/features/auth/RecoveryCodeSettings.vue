@@ -5,6 +5,8 @@ import { useRead, useWrite } from '@/shared/composables/request'
 import ReadState from '@/shared/ui/ReadState.vue'
 import WriteState from '@/shared/ui/WriteState.vue'
 
+defineProps({ pageEntrance: Boolean })
+
 const { data, error, pending, reload } = useRead(() => null, (_, signal) => getRecoveryCodeStatus(signal))
 const { pending: saving, error: saveError, run } = useWrite()
 const editing = ref(false)
@@ -57,11 +59,11 @@ async function copy() {
 
 <template>
   <section class="work-section recovery-settings" aria-labelledby="security-heading">
-    <h2 id="security-heading">密码找回设置</h2>
+    <h2 id="security-heading" :data-page-enter="pageEntrance ? 'shell' : null">密码找回设置</h2>
     <p class="recovery-description">忘记密码时，可以用一次性恢复码设置新密码。请将恢复码保存在密码管理器或其他安全位置。</p>
-    <ReadState :pending="pending" :error="error" @retry="reload">
+    <ReadState :page-entrance="pageEntrance" :pending="pending" :error="error" @retry="reload">
       <template v-if="data">
-        <div class="recovery-status">
+        <div class="recovery-status" :data-page-enter="pageEntrance ? 'body' : null">
           <span :class="{ 'is-configured': data.configured || configuredHere }">{{ data.configured || configuredHere ? '已设置恢复码' : '未设置恢复码' }}</span>
           <button v-if="!editing" ref="setupButton" class="button button-quiet" type="button" @click="openForm">
             {{ data.configured || configuredHere ? '重新生成' : '设置恢复码' }}

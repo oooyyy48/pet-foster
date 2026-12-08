@@ -60,12 +60,12 @@ function submit() {
 
 <template>
   <div class="finance-page">
-    <header class="page-heading finance-heading">
+    <header class="page-heading finance-heading" data-page-enter="shell">
       <div><h1>模拟钱包</h1><p>充值、支付寄养订单和查看退款记录。</p></div>
       <RouterLink v-if="orderId" class="button button-quiet" :to="{ name: 'customer-order', params: { id: orderId } }">返回预约详情</RouterLink>
     </header>
     <ReadState v-if="!wallet.data.value" :pending="wallet.pending.value" :error="wallet.error.value" @retry="wallet.reload" />
-    <section v-else class="finance-balance finance-balance--hero" aria-label="模拟钱包余额">
+    <section v-else class="finance-balance finance-balance--hero" aria-label="模拟钱包余额" data-page-enter="body">
       <dl><div><dt class="finance-inline"><Wallet :size="17" aria-hidden="true" /> 可用余额</dt><dd><MoneyAmount :value="wallet.data.value.balance" /></dd></div></dl>
       <button v-if="wallet.data.value.demoTopupEnabled" ref="topupButton" type="button" class="button button-primary finance-inline"
         :aria-expanded="editing" @click="toggle(!editing)"><Plus :size="17" aria-hidden="true" /> 模拟充值</button>
@@ -76,7 +76,7 @@ function submit() {
       :error="write.error.value" :success="success" @submit="submit" @close="toggle(false)" />
     <section class="finance-section">
       <h2>钱包流水</h2>
-      <FinanceFilters :draft="ledger.draft" :institutions="institutions.data.value || []" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
+      <FinanceFilters :draft="ledger.draft" :institutions="institutions.data.value || []" data-page-enter="shell" @change="ledger.change" @apply="ledger.apply" @reset="ledger.reset" />
       <WriteState :error="institutions.error.value" />
       <FinanceLedger :query="ledger" :time-zone="wallet.data.value?.timeZone" order-route="customer-order" />
     </section>

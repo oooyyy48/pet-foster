@@ -39,9 +39,6 @@ textarea { width: 100%; resize: vertical; }
 .location-fields summary { cursor: pointer; color: var(--accent); font-weight: 650; }
 .location-fields .field-grid, .location-fields .button { margin-top: .65rem; }
 .result-count { color: var(--muted); font-size: 1rem; font-weight: 400; }
-.catalog-map { margin-block: 1rem; }
-.map-canvas { height: clamp(16rem, 48vw, 27rem); margin-bottom: .65rem; border-radius: var(--radius); background: var(--tint); }
-.institution-map-marker { background: var(--accent); border: 3px solid white; border-radius: 50%; box-shadow: 0 2px 5px #0005; }
 .availability { margin-block: .75rem; }
 .availability ul { margin-block: .35rem; font-variant-numeric: tabular-nums; }
 .availability-summary { font-weight: 700; }

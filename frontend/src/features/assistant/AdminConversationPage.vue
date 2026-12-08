@@ -45,9 +45,9 @@ function reveal(number) {
 
 <template>
   <RouterLink :to="{ name: 'admin-assistant-conversations' }">返回会话摘要</RouterLink>
-  <header class="page-heading"><h1>客服会话 {{ id }}</h1></header>
-  <ReadState :pending="summary.pending.value" :error="summary.error.value" @retry="summary.reload">
-    <section v-if="summary.data.value" class="work-section">
+  <header class="page-heading" data-page-enter="shell"><h1>客服会话 {{ id }}</h1></header>
+  <ReadState page-entrance :pending="summary.pending.value" :error="summary.error.value" @retry="summary.reload">
+    <section v-if="summary.data.value" class="work-section" data-page-enter="body">
       <h2>会话摘要</h2>
       <dl class="data-list">
         <dt>会话状态</dt><dd>{{ sessionStatuses[summary.data.value.status] }}</dd>

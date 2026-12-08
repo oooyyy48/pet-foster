@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { amapScript, stubAmap } from './amap-fixture'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZH8AAAAASUVORK5CYII=', 'base64')
 const image = { name: 'phase2.png', mimeType: 'image/png', buffer: png }
@@ -42,13 +43,14 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await expect(owner.getByRole('heading', { name: '机构入驻', exact: true })).toBeVisible()
     const fields = {
       机构名称: name, 城市编码: '310101', 地址: '联调路 18 号',
-      经度: '121.47', 纬度: '31.23', 联系人: '测试联系人', 联系电话: '13900000000', 机构介绍: '专用联调场地',
+      '经度（GCJ‑02）': '121.47', '纬度（GCJ‑02）': '31.23', 联系人: '测试联系人', 联系电话: '13900000000', 机构介绍: '专用联调场地',
     }
     for (const [label, value] of Object.entries(fields)) await owner.getByLabel(label, { exact: true }).fill(value)
+    await owner.getByRole('button', { name: '确认手填位置' }).click()
     await owner.getByLabel('周一营业', { exact: true }).check()
     await owner.getByLabel('选择资质文件').setInputFiles([image, pdf])
     await owner.getByRole('button', { name: '提交审核' }).click()
-    await expect(owner.getByRole('heading', { name: '第 1 次送审 · 待审核' })).toBeVisible()
+    await expect(owner.getByRole('heading', { name: '第 1 次送审 · 入驻 · 待审核' })).toBeVisible()
 
     await login(operator, admin, '/admin/institution-reviews', '管理员')
     await operator.getByRole('link', { name: name + ' · 第 1 次送审' }).click()
@@ -66,7 +68,7 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await owner.getByLabel('机构介绍').fill('已更新的机构介绍')
     await owner.getByLabel('选择资质文件').setInputFiles(image)
     await owner.getByRole('button', { name: '提交审核' }).click()
-    await expect(owner.getByRole('heading', { name: '第 2 次送审 · 待审核' })).toBeVisible()
+    await expect(owner.getByRole('heading', { name: '第 2 次送审 · 入驻 · 待审核' })).toBeVisible()
 
     await operator.getByRole('link', { name: '返回机构审核' }).click()
     await operator.getByRole('link', { name: name + ' · 第 2 次送审' }).click()
@@ -78,7 +80,7 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await expect(owner).toHaveURL('/institution/dashboard')
     await owner.getByRole('button', { name: '机构管理', exact: true }).click()
     await owner.getByRole('link', { name: '审核历史' }).click()
-    await expect(owner.getByRole('heading', { name: '第 2 次送审 · 审核通过' })).toBeVisible()
+    await expect(owner.getByRole('heading', { name: '第 2 次送审 · 入驻 · 审核通过' })).toBeVisible()
 
     await owner.getByRole('link', { name: '机构资料', exact: true }).click()
     await owner.getByLabel('机构介绍').fill('审核通过后更新的介绍')
@@ -125,6 +127,7 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await expect(quickView.getByText('审核通过后更新的介绍')).toBeVisible()
     await expect(quickView.getByRole('img', { name: name + ' 环境照片 1' })).toBeVisible()
     await quickView.getByRole('link', { name: '查看完整主页与评价' }).click()
+    await expect(customer).toHaveURL(/\/institutions\/\d+$/)
     await expect(customer.getByText('审核通过后更新的介绍')).toBeVisible()
     await expect(customer.getByRole('img', { name: name + ' 环境照片 1' })).toBeVisible()
     await customer.getByLabel('入住日期').fill(first)
@@ -151,15 +154,15 @@ test('approved supply, nightly capacity and pet setup from three browser roles',
     await customer.goto(stay)
     await expect(customer.getByRole('link', { name })).toBeVisible()
 
-    await customer.route('https://tiles.test/**', (route) => route.fulfill({ contentType: 'image/png', body: png }))
+    await stubAmap(customer)
     await customer.getByRole('button', { name: '显示地图' }).click()
     await expect(customer.locator('.institution-map-marker')).toHaveCount(1)
     await expect(customer.locator('.institution-map-marker')).toHaveAttribute('title', name)
-    await customer.getByRole('button', { name: '收起地图' }).click()
-    await customer.unroute('https://tiles.test/**')
-    await customer.route('https://tiles.test/**', (route) => route.abort())
+    await customer.unroute(amapScript)
+    await stubAmap(customer, { unavailable: true })
+    await customer.reload()
     await customer.getByRole('button', { name: '显示地图' }).click()
-    await expect(customer.getByText('底图暂时无法加载。可继续使用下方列表。')).toBeVisible()
+    await expect(customer.getByText('地图暂不可用。可继续使用机构列表。')).toBeVisible()
 
     await customer.getByRole('link', { name }).click()
     await expect(customer.getByRole('dialog', { name }).getByText('所选日期可预约')).toBeVisible()

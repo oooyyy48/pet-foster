@@ -9,11 +9,11 @@ import WriteState from '@/shared/ui/WriteState.vue'
 import PageLinks from '@/shared/ui/PageLinks.vue'
 import FavoriteCard from './FavoriteCard.vue'
 import FavoriteInsights from './FavoriteInsights.vue'
+import FavoriteSortMenu from './FavoriteSortMenu.vue'
 import { addFavorite, listAllFavorites, removeFavorite } from './api'
 import {
   averageRating,
   favoriteFilters,
-  favoriteSorts,
   filterFavorites,
   isBookable,
   pageSlice,
@@ -32,7 +32,6 @@ const openingId = ref(null)
 const removingId = ref(null)
 const undo = ref(null)
 let undoTimer = 0
-let openingTimer = 0
 
 const allItems = computed(() => favorites.data.value?.items || [])
 const total = computed(() => favorites.data.value?.total ?? allItems.value.length)
@@ -56,16 +55,17 @@ watch([visible, () => favorites.pending.value], () => {
 })
 
 function preload() {
-  import('@/features/catalog/InstitutionDetailPage.vue')
+  import('@/features/catalog/InstitutionDetailPage.vue').catch(() => {})
 }
 
-function openCard(item) {
+async function openCard(item) {
   if (openingId.value) return
   openingId.value = item.institutionId
-  clearTimeout(openingTimer)
-  openingTimer = setTimeout(() => {
-    router.push({ name: 'institution-detail', params: { id: item.institutionId } })
-  }, 120)
+  try {
+    await router.push({ name: 'institution-detail', params: { id: item.institutionId } })
+  } finally {
+    openingId.value = null
+  }
 }
 
 function showUndo(item) {
@@ -105,15 +105,13 @@ function resetView() {
   sort.value = 'recent'
 }
 
-onBeforeUnmount(() => {
-  clearTimeout(undoTimer)
-  clearTimeout(openingTimer)
-})
+onBeforeUnmount(() => clearTimeout(undoTimer))
 </script>
 
 <template>
-  <div class="favorites-page">
-    <header class="fav-heading page-heading">
+  <div class="favorites-page"
+    :data-page-enter-state="favorites.data.value ? 'ready' : favorites.pending.value ? 'pending' : 'settled'">
+    <header class="fav-heading page-heading" data-page-enter="shell">
       <div>
         <p class="fav-eyebrow"><Sparkles :size="14" aria-hidden="true" /> 心选名单</p>
         <h1>我的收藏</h1>
@@ -164,7 +162,7 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-else>
-      <section class="fav-overview" aria-label="收藏概览">
+      <section class="fav-overview" aria-label="收藏概览" data-page-enter="body">
         <div class="fav-stats">
           <article class="fav-stat">
             <span class="fav-stat-icon"><Heart :size="18" aria-hidden="true" /></span>
@@ -189,7 +187,7 @@ onBeforeUnmount(() => {
         收藏数量较多，这里只展示最近的一部分。
       </p>
 
-      <div class="fav-toolbar">
+      <div class="fav-toolbar" data-page-enter="body">
         <div class="fav-chips" role="group" aria-label="筛选收藏">
           <button v-for="option in favoriteFilters" :key="option.value" type="button" class="fav-chip"
             :class="{ 'is-active': filter === option.value }" :aria-pressed="filter === option.value"
@@ -197,12 +195,7 @@ onBeforeUnmount(() => {
             {{ option.label }}
           </button>
         </div>
-        <label class="fav-sort">
-          <span>排序</span>
-          <select v-model="sort">
-            <option v-for="option in favoriteSorts" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-        </label>
+        <FavoriteSortMenu v-model="sort" />
       </div>
 
       <p class="fav-count" role="status">
@@ -210,7 +203,7 @@ onBeforeUnmount(() => {
       </p>
 
       <TransitionGroup v-if="visible.items.length" tag="ul" name="fav-grid" class="fav-grid">
-        <li v-for="(item, index) in visible.items" :key="item.institutionId" class="fav-cell" :style="{ '--i': index }">
+        <li v-for="(item, index) in visible.items" :key="item.institutionId" class="fav-cell" data-page-enter="row" :style="{ '--i': index }">
           <FavoriteCard :item="item" :index="index" :opening="openingId === item.institutionId"
             :busy="removingId === item.institutionId" @open="openCard" @remove="remove"
             @mouseenter="preload" @focusin="preload" />

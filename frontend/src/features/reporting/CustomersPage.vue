@@ -22,15 +22,17 @@ const toPage = (page) => ({ query: { page } })
 </script>
 <template>
   <RouterLink v-if="id" :to="{ name: 'institution-customers' }">返回客户列表</RouterLink>
-  <h1>{{ id ? '客户历史订单' : '机构客户' }}</h1>
+  <h1 data-page-enter="shell">{{ id ? '客户历史订单' : '机构客户' }}</h1>
+  <span hidden :data-page-enter-state="(id && profile.error.value) || records.error.value ? 'settled'
+    : (id && !profile.data.value) || records.pending.value ? 'pending' : 'ready'" />
   <ReadState v-if="id" :pending="profile.pending.value" :error="profile.error.value" private-resource @retry="profile.reload">
-    <p v-if="profile.data.value">{{ profile.data.value.nickname || '宠物主人' }} · {{ profile.data.value.phone }} · {{ profile.data.value.orders }} 笔预约</p>
+    <p v-if="profile.data.value" data-page-enter="body">{{ profile.data.value.nickname || '宠物主人' }} · {{ profile.data.value.phone }} · {{ profile.data.value.orders }} 笔预约</p>
   </ReadState>
   <section v-if="!id || profile.data.value" class="work-section">
     <ReadState :pending="records.pending.value" :error="records.error.value" :private-resource="!!id" @retry="records.reload">
       <StatusBlock v-if="!records.data.value?.items.length" :title="id ? '暂无历史订单' : '暂无机构客户'" />
       <ul v-else class="plain-list records">
-        <li v-for="item in records.data.value.items" :key="item.id" class="page-heading">
+        <li v-for="item in records.data.value.items" :key="item.id" class="page-heading" data-page-enter="row">
           <template v-if="id">
             <div><RouterLink :to="{ name: 'institution-order', params: { id: item.id } }">{{ item.serviceName }} · {{ item.orderNo }}</RouterLink><p>{{ item.checkIn }} 至 {{ item.checkOut }} · <MoneyAmount :value="item.totalAmount" /></p></div>
             <span class="order-status">{{ orderStatuses[item.status] }}</span>

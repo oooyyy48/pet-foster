@@ -15,12 +15,8 @@ export function useFinanceLedger(fetch, { defaultStatus = '' } = {}) {
   const params = computed(() => present({ ...filters.value, page: pageNumber(route.query.page) }))
   const result = useRead(params, fetch, { keepDataOnReload: true })
   const visible = ref(null)
-  const revision = ref(0)
   watch(result.data, (data) => {
-    if (data) {
-      visible.value = data
-      revision.value++
-    }
+    if (data) visible.value = data
   })
   watch(filters, (current) => Object.assign(draft, current))
 
@@ -47,5 +43,5 @@ export function useFinanceLedger(fetch, { defaultStatus = '' } = {}) {
   }
 
   const change = (key, value) => { draft[key] = value }
-  return { ...result, visible, revision, filters, draft, toPage, apply, reset, change, refreshFirst }
+  return { ...result, visible, filters, draft, toPage, apply, reset, change, refreshFirst }
 }

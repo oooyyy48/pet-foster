@@ -4,6 +4,8 @@ export const getProfile = () => http.get('/institution/profile')
 export const getReviews = (page, signal) => http.get('/institution/review-submissions', { params: { page }, signal })
 export const submitReview = (data, signal) => http.post('/institution/review-submissions', data, { signal })
 export const saveProfile = (data, signal) => http.put('/institution/profile', data, { signal })
+export const latestLocationChange = (signal) => http.get('/institution/location-change-requests/latest', { signal })
+export const submitLocationChange = (data, signal) => http.post('/institution/location-change-requests', data, { signal })
 export const saveEnvironment = (fileIds, signal) => http.put('/institution/profile/environment-media', { fileIds }, { signal })
 
 const reviewBase = '/admin/institutions/reviews'

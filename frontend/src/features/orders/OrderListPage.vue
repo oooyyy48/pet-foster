@@ -81,24 +81,24 @@ function search() {
 </script>
 
 <template>
-  <header class="page-heading">
+  <header class="page-heading" data-page-enter="shell">
     <h1>{{ route.meta.title }}</h1>
     <RouterLink v-if="role === 'customer'" class="button button-primary" :to="{ name: 'institutions' }">查找寄养机构</RouterLink>
   </header>
-  <nav v-if="role === 'customer'" class="actions work-form" aria-label="预约分组">
+  <nav v-if="role === 'customer'" class="actions work-form" aria-label="预约分组" data-page-enter="shell">
     <RouterLink v-for="(label, key) in groups" :key="key" class="button"
       :class="filters.group === key ? 'button-primary' : 'button-quiet'"
       :aria-current="filters.group === key ? 'true' : undefined"
       :to="{ name: 'customer-orders', query: { group: key === 'all' ? undefined : key, keyword: filters.keyword || undefined } }">{{ label }}</RouterLink>
   </nav>
-  <form v-if="admin" class="actions work-form" @submit.prevent="search">
+  <form v-if="admin" class="actions work-form" data-page-enter="shell" @submit.prevent="search">
     <label class="form-field">订单号<input v-model.trim="draft.orderNo" maxlength="64" /></label>
     <label class="form-field">机构 ID<input v-model.trim="draft.institutionId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" /></label>
     <label class="form-field">订单状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, value) in orderStatuses" :key="value" :value="value">{{ label }}</option></select></label>
     <label class="form-field">异常类别<select v-model="draft.exception"><option value="">全部订单</option><option v-for="(label, value) in exceptions" :key="value" :value="value">{{ label }}</option></select></label>
     <button type="submit" class="button button-primary">筛选订单</button>
   </form>
-  <form v-else-if="institution" class="actions work-form" @submit.prevent="search">
+  <form v-else-if="institution" class="actions work-form" data-page-enter="shell" @submit.prevent="search">
     <label class="form-field">订单号、宠物或客户<input v-model.trim="draft.keyword" type="search" maxlength="80" /></label>
     <label class="form-field">订单状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, value) in orderStatuses" :key="value" :value="value">{{ label }}</option></select></label>
     <label class="form-field">寄养日期起<input v-model="draft.from" type="date" :max="draft.to || undefined" /></label>
@@ -107,7 +107,7 @@ function search() {
     <button type="submit" class="button button-primary">筛选预约</button>
     <RouterLink class="button button-quiet" :to="{ name: 'institution-orders', query: {} }">清空筛选</RouterLink>
   </form>
-  <form v-else class="actions work-form" @submit.prevent="search">
+  <form v-else class="actions work-form" data-page-enter="shell" @submit.prevent="search">
     <label class="form-field">订单号、宠物或机构<input v-model.trim="draft.keyword" type="search" maxlength="80" /></label>
     <label class="form-field">订单状态
     <select v-model="draft.status">
@@ -117,7 +117,7 @@ function search() {
     </label>
     <button type="submit" class="button button-quiet">筛选预约</button>
   </form>
-  <ReadState :pending="orders.pending.value" :error="orders.error.value" @retry="orders.reload">
+  <ReadState page-entrance :pending="orders.pending.value" :error="orders.error.value" @retry="orders.reload">
     <StatusBlock v-if="!orders.data.value?.items.length" :title="filtered ? '没有匹配的预约' : '暂无预约'">
       <RouterLink v-if="filtered" class="button button-quiet" :to="{ name: role + '-orders', query: {} }">清除筛选</RouterLink>
       <RouterLink v-else-if="role === 'customer'" class="button button-quiet" :to="{ name: 'institutions' }">查找机构</RouterLink>
@@ -131,7 +131,7 @@ function search() {
           </div>
           <span>{{ section.items.length }} 笔</span>
         </div>
-        <CustomerOrderCard v-for="order in section.items" :key="order.id" :order="order" :query="route.query" />
+        <CustomerOrderCard v-for="order in section.items" :key="order.id" :order="order" :query="route.query" data-page-enter="row" />
       </section>
     </template>
     <template v-else-if="institution">
@@ -139,7 +139,7 @@ function search() {
         <table aria-label="机构预约">
           <thead><tr><th scope="col">宠物 / 客户</th><th scope="col">套餐 / 订单号</th><th scope="col">寄养日期</th><th scope="col">状态</th><th scope="col">金额</th><th scope="col">操作</th></tr></thead>
           <tbody>
-            <tr v-for="order in orders.data.value.items" :id="'order-row-' + order.id" :key="order.id" tabindex="-1" class="institution-order-row">
+            <tr v-for="order in orders.data.value.items" :id="'order-row-' + order.id" :key="order.id" tabindex="-1" class="institution-order-row" data-page-enter="row">
               <th scope="row">{{ order.petName || '宠物' }}<small>{{ order.customerName || '客户 #' + order.customerAccountId }}</small></th>
               <td>{{ order.serviceName }}<small>{{ order.orderNo }}</small></td>
               <td>{{ order.checkIn }} 至 {{ order.checkOut }}<small>{{ order.nights }} 晚</small></td>
@@ -151,7 +151,7 @@ function search() {
         </table>
       </div>
       <ul class="plain-list institution-mobile" aria-label="机构预约">
-        <li v-for="order in orders.data.value.items" :id="`order-row-${order.id}-mobile`" :key="order.id" tabindex="-1" class="institution-order-row">
+        <li v-for="order in orders.data.value.items" :id="`order-row-${order.id}-mobile`" :key="order.id" tabindex="-1" class="institution-order-row" data-page-enter="row">
           <div class="institution-card-head"><strong>{{ order.petName || '宠物' }}</strong><OrderStatusBadge :status="order.status" />
             <RouterLink :to="orderLocation(order)">{{ taskFor(order)[0] }}</RouterLink></div>
           <p>{{ order.customerName || '客户 #' + order.customerAccountId }} · {{ order.serviceName }} <small>{{ order.orderNo }}</small></p>
@@ -162,7 +162,7 @@ function search() {
       </ul>
     </template>
     <ul v-else class="records plain-list">
-      <li v-for="order in orders.data.value.items" :key="order.id">
+      <li v-for="order in orders.data.value.items" :key="order.id" data-page-enter="row">
         <div class="page-heading">
           <div>
             <RouterLink :to="{ name: role + '-order', params: { id: order.id }, query: route.query }">{{ order.serviceName }}</RouterLink>

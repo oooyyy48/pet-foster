@@ -230,12 +230,14 @@ watch(() => {
 </script>
 <template>
   <RouterLink :to="{ name: 'customer-assistant' }">返回客服会话</RouterLink>
-  <header class="page-heading"><h1>AI 客服 · 会话 {{ id }}</h1>
+  <header class="page-heading" data-page-enter="shell"><h1>AI 客服 · 会话 {{ id }}</h1>
     <div class="actions">
       <button type="button" class="button button-quiet" :disabled="session.pending.value || first.pending.value" @click="refresh">刷新对话</button>
       <button v-if="active && !closeConfirm" type="button" class="button button-quiet" :disabled="action.pending.value || live || !!task" @click="closeConfirm = true">关闭会话</button>
     </div>
   </header>
+  <span hidden :data-page-enter-state="session.error.value || first.error.value ? 'settled'
+    : session.pending.value || first.pending.value ? 'pending' : 'ready'" />
   <ReadState :pending="session.pending.value && !session.data.value" :error="session.error.value" private-resource @retry="refresh">
     <template v-if="session.data.value">
       <div v-if="closeConfirm && active" class="notice actions">
@@ -249,7 +251,7 @@ watch(() => {
           <button v-if="more" class="button button-quiet" type="button" :disabled="paging.pending.value" @click="loadMore">加载更早消息</button>
           <WriteState :error="paging.error.value" />
           <p v-if="!visibleMessages.length">暂无消息。</p>
-          <MessageList v-else :items="visibleMessages" :conversation-id="id"
+          <MessageList v-else :items="visibleMessages" :conversation-id="id" page-entrance
             :can-choose="active && !live && !task" @choose-order="showOrders" />
         </ReadState>
         <div ref="lastMessage"></div>

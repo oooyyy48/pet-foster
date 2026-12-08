@@ -47,7 +47,7 @@ test('operational reports, account state, version conflicts and overdue order ac
     expect(upload.status()).toBe(201)
     const draft = await call(request, 'POST', '/institution/review-submissions', token, {
       profile: { name, description: '阶段五测试机构', cityCode: '310101', address: '联调路', longitude: '121.47', latitude: '31.23',
-        timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
+        coordinateSystem: 'GCJ02', timeZone: 'Asia/Shanghai', contactName: '联调机构', contactPhone: '13900000000', openingHours: { MON: '09:00-18:00' } },
       documents: [{ fileId: (await upload.json()).data.id, documentType: 'BUSINESS_LICENSE' }],
     }, 201)
     await call(request, 'PATCH', '/admin/institutions/reviews/' + draft.id, adminToken, { decision: 'APPROVED', note: '联调批准' })

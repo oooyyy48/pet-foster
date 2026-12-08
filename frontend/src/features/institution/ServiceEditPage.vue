@@ -29,9 +29,9 @@ function submit() {
 
 <template>
   <RouterLink :to="{ name: 'institution-services' }">返回寄养套餐</RouterLink>
-  <h1>{{ id ? '编辑套餐' : '新建套餐' }}</h1>
-  <ReadState :pending="pending" :error="error" private-resource @retry="reload">
-    <form class="work-form work-section" @submit.prevent="submit">
+  <h1 data-page-enter="shell">{{ id ? '编辑套餐' : '新建套餐' }}</h1>
+  <ReadState page-entrance :pending="pending" :error="error" private-resource @retry="reload">
+    <form class="work-form work-section" data-page-enter="body" @submit.prevent="submit">
       <fieldset class="form-reset" :disabled="saving">
         <div class="field-grid">
           <label class="form-field">套餐名称<input v-model.trim="form.name" required maxlength="120" /></label>
