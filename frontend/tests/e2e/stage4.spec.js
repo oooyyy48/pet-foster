@@ -78,6 +78,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await adminPage.getByLabel('审核决定').selectOption('APPROVED')
     await adminPage.getByLabel('审核说明').fill('阶段四批准')
     await adminPage.getByRole('button', { name: '保存审核结果' }).click()
+    await adminPage.getByRole('dialog', { name: '确认提交审核结果' }).getByRole('button', { name: '确认提交' }).click()
     await expect(adminPage.getByText('审核结果已保存。')).toBeVisible()
     const institutionNotice = await notification(ownerPage, request, ownerToken, '机构审核结果', facility.id)
     await institutionNotice.getByRole('button', { name: '查看详情' }).click()

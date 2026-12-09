@@ -85,7 +85,7 @@ V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分�
 | `GET/PUT /me/profile` | 读取和替换本人昵称、邮箱、头像和联系偏好。手机号沿用注册账号 |
 | `PUT /me/profile/avatar` | 使用本人上传的 `AVATAR` 文件更新头像，请求体为 `avatarFileId` |
 | `GET/POST /pets`、`GET/PUT/DELETE /pets/{id}` | 管理本人宠物。创建和更新可传本人上传的 `PET_PHOTO` 文件 ID（`photoFileId`）。删除执行归档，列表默认只显示未归档宠物，可用 `includeArchived=true` 包含历史数据 |
-| `POST /media`、`GET /media/{id}` | 上传使用 multipart 的 `purpose`、`file` 字段。PNG 和 JPEG 可用于图片，PDF 可用于资质。宠物照片可由上传者、持有该宠物预约的机构和可查看该宠物预约的管理员读取 |
+| `POST /media`、`GET /media/{id}` | 上传使用 multipart 的 `purpose`、`file` 字段。PNG、JPEG 和 WebP 可用于图片，PDF 可用于资质。宠物照片可由上传者、持有该宠物预约的机构和可查看该宠物预约的管理员读取 |
 | `GET/PUT /institution/profile` | 查看机构资料。机构通过审核后可更新公开资料，时区沿用通过审核时的值 |
 | `POST/GET /institution/review-submissions` | 提交 `profile` 和 `documents`，或分页读取本机构审核历史。文档项含 `documentType` 与 `fileId`。驳回后提交会生成新批次 |
 | `GET /admin/institutions/reviews`、`GET/PATCH /admin/institutions/reviews/{id}` | 默认列出待审批次，可传 `status`。审批提交 `decision`（`APPROVED` 或 `REJECTED`）与非空 `note`，同步写入审计和通知待投递任务 |
@@ -99,7 +99,7 @@ V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分�
 
 公开搜索支持 `cityCode`、`keyword`、`petSpecies`、`minPrice`、`maxPrice`、`minRating`、`checkIn`、`checkOut`、`longitude`、`latitude`、`radiusKm` 和 `sort`。排序可选 `RATING`、`PRICE`、`DISTANCE`，默认按评分排序。距离排序和半径筛选需要同时传经纬度。分页参数为 `page` 和 `pageSize`，默认 1 和 20，单页最多 100 条。
 
-寄养日期格式为 `YYYY-MM-DD`，入住日计入，离店日排除，一次最多 366 晚。日期根据机构当地时区判定；公开可用量是查询时的读结果，正式占用在阶段 3 的下单事务内完成。资质和环境图的大小与关联数量读取平台 `UPLOAD_LIMITS`，上传目录来自 `UPLOAD_ROOT`。HTTP 上传还受 `UPLOAD_HTTP_MAX_FILE_SIZE` 和 `UPLOAD_HTTP_MAX_REQUEST_SIZE` 限制。
+寄养日期格式为 `YYYY-MM-DD`，入住日计入，离店日排除，一次最多 366 晚。日期根据机构当地时区判定；公开可用量是查询时的读结果，正式占用在阶段 3 的下单事务内完成。资质和环境图的大小与关联数量读取平台 `UPLOAD_LIMITS`，上传目录来自 `UPLOAD_ROOT`。HTTP 上传还受 `UPLOAD_HTTP_MAX_FILE_SIZE` 和 `UPLOAD_HTTP_MAX_REQUEST_SIZE` 限制。媒体格式按文件内容签名识别，扩展名和客户端声明的 MIME 不作为拒绝依据；改名后的 WebP、JPEG 等图片仍可上传，服务端按识别结果保存扩展名和类型。
 
 ## 阶段 3 接口
 
@@ -135,7 +135,7 @@ Flyway V5 增加费率、结算和机构账务表。此前完结的订单保留�
 | --- | --- |
 | `POST /institution/orders/{id}/check-in`、`POST /institution/orders/{id}/check-out` | 机构登记实际入住与离店。入住须为订单所在地的计划入住日。提前离店保留实际使用日期及离店当天的占用，释放后续日期 |
 | `GET/POST /institution/orders/{id}/health-records`、`GET /orders/{id}/health-records` | 机构录入日报，机构和订单用户可查看。新增包含 `recordDate`、`appetiteStatus`、`energyStatus`、`stoolStatus`、`abnormal`，可附 `note` 和有序 `fileIds` |
-| `POST /media`、`GET /media/{id}` | 日报照片和视频使用 `HEALTH_RECORD` 上传。支持 PNG、JPEG 与 MP4，订单用户可凭令牌获取已关联的附件。每份健康附件只能关联一条日报。浏览器播放视频时可先带令牌请求文件 |
+| `POST /media`、`GET /media/{id}` | 日报照片和视频使用 `HEALTH_RECORD` 上传。支持 PNG、JPEG、WebP 与 MP4，订单用户可凭令牌获取已关联的附件。每份健康附件只能关联一条日报。浏览器播放视频时可先带令牌请求文件 |
 | `GET /notifications`、`GET /notifications/unread-count`、`PATCH /notifications/{id}/read` | 查询本人通知、未读数及标记已读。通知列表可传 `unreadOnly=true`，跳转使用 `resourceType` 和 `resourceId`，目标接口独立校验权限 |
 | `GET/POST /orders/{id}/reviews`、`GET /institutions/{id}/reviews` | 已完成订单可评价一次，提交 `stars`（1–5）和 `content`。机构公开评价列表按时间倒序分页 |
 | `GET /institution/reviews`、`PUT /institution/reviews/{id}/reply` | 查询本机构评价，提交一次 `content` 作为回复 |

@@ -17,7 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Locale;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -30,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class MediaService {
+    private static final int FORMAT_HEADER_BYTES = 12;
+
     private final MediaFileMapper files;
     private final GeneratedIdMapper ids;
     private final PlatformSettingService settings;
@@ -115,7 +117,7 @@ public class MediaService {
     }
 
     private Path managedPath(MediaFile file) {
-        if (!file.relativePath().matches("[a-f0-9-]{36}\\.(png|jpg|pdf|mp4)")) {
+        if (!file.relativePath().matches("[a-f0-9-]{36}\\.(png|jpg|webp|pdf|mp4)")) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return root.resolve(file.relativePath());
@@ -128,11 +130,10 @@ public class MediaService {
     private Format validateFormat(MultipartFile file, MediaPurpose purpose) throws IOException {
         byte[] prefix;
         try (var input = file.getInputStream()) {
-            prefix = input.readNBytes(8);
+            prefix = input.readNBytes(FORMAT_HEADER_BYTES);
         }
-        String filename = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
         for (Format format : Format.values()) {
-            if (format.accepts(filename, file.getContentType(), prefix)
+            if (format.matches(prefix)
                     && (format != Format.PDF || purpose == MediaPurpose.INSTITUTION_DOCUMENT)
                     && (format != Format.MP4 || purpose == MediaPurpose.HEALTH_RECORD)) {
                 return format;
@@ -141,33 +142,37 @@ public class MediaService {
         throw new BusinessException(ErrorCode.FILE_TYPE_INVALID);
     }
 
+    private record Signature(int offset, byte[] bytes) {
+        boolean matches(byte[] content) {
+            return content.length >= offset + bytes.length
+                    && Arrays.equals(bytes, 0, bytes.length, content, offset, offset + bytes.length);
+        }
+    }
+
     private enum Format {
-        PNG("png", MediaType.IMAGE_PNG_VALUE, new byte[]{(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}),
-        JPEG("jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff}),
-        PDF("pdf", MediaType.APPLICATION_PDF_VALUE, "%PDF-".getBytes(StandardCharsets.US_ASCII)),
-        MP4("mp4", "video/mp4", "ftyp".getBytes(StandardCharsets.US_ASCII), 4);
+        PNG("png", MediaType.IMAGE_PNG_VALUE,
+                new Signature(0, new byte[]{(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a})),
+        JPEG("jpg", MediaType.IMAGE_JPEG_VALUE,
+                new Signature(0, new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff})),
+        WEBP("webp", "image/webp",
+                new Signature(0, "RIFF".getBytes(StandardCharsets.US_ASCII)),
+                new Signature(8, "WEBP".getBytes(StandardCharsets.US_ASCII))),
+        PDF("pdf", MediaType.APPLICATION_PDF_VALUE,
+                new Signature(0, "%PDF-".getBytes(StandardCharsets.US_ASCII))),
+        MP4("mp4", "video/mp4",
+                new Signature(4, "ftyp".getBytes(StandardCharsets.US_ASCII)));
 
         private final String extension;
         private final String mime;
-        private final byte[] signature;
-        private final int offset;
+        private final List<Signature> signatures;
 
-        Format(String extension, String mime, byte[] signature) {
-            this(extension, mime, signature, 0);
-        }
-
-        Format(String extension, String mime, byte[] signature, int offset) {
+        Format(String extension, String mime, Signature... signatures) {
             this.extension = extension;
             this.mime = mime;
-            this.signature = signature;
-            this.offset = offset;
+            this.signatures = List.of(signatures);
         }
 
-        boolean accepts(String filename, String contentType, byte[] bytes) {
-            boolean allowedExtension = filename.endsWith("." + extension) || (this == JPEG && filename.endsWith(".jpeg"));
-            return allowedExtension && mime.equalsIgnoreCase(contentType)
-                    && bytes.length >= offset + signature.length
-                    && Arrays.equals(signature, 0, signature.length, bytes, offset, offset + signature.length);
+        boolean matches(byte[] bytes) {
+            return signatures.stream().allMatch(signature -> signature.matches(bytes));
         }
-    }
-}
+    }}

@@ -170,6 +170,7 @@ test('read-only review compares submitted snapshots and still decides if reverse
   await page.getByLabel('审核决定').selectOption('REJECTED')
   await page.getByLabel('审核说明').fill('请核对入口')
   await page.getByRole('button', { name: '保存审核结果' }).click()
+  await page.getByRole('dialog', { name: '确认提交审核结果' }).getByRole('button', { name: '确认提交' }).click()
   await expect(page.getByText('审核结果已保存。')).toBeVisible()
   expect(decided).toEqual({ decision: 'REJECTED', note: '请核对入口' })
 })
