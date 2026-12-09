@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import { MapPin, Search } from 'lucide-vue-next'
+import MapControls from '@/shared/maps/MapControls.vue'
 import { addressAt, pointOf, resolvePlace, suggestPlaces } from '@/shared/maps/amap'
 import { useAmap } from '@/shared/maps/use-amap'
 
@@ -59,6 +60,11 @@ function showPoint(point, zoom) {
     map.value.add(marker)
   } else marker.setPosition(point)
   if (zoom) map.value.setZoomAndCenter(16, point, true)
+}
+
+function resetView() {
+  const point = pointOf(marker?.getPosition()) || props.point
+  if (map.value && point) map.value.setZoomAndCenter(16, point, false)
 }
 
 async function choose(place) {
@@ -121,7 +127,10 @@ onBeforeUnmount(() => { turn++ })
       </ul>
       <p class="picker-note">选择地址后，可点击地图或拖动图钉，把点位放在实际入口。</p>
     </template>
-    <div v-show="!failed" ref="host" class="picker-map" aria-label="机构选址地图" :aria-busy="pending"></div>
+    <div class="picker-viewport">
+      <div v-show="!failed" ref="host" class="picker-map" aria-label="机构选址地图" :aria-busy="pending"></div>
+      <MapControls v-if="map" :map="map" :reset="resetView" hint="拖动平移，滚轮或双指缩放" />
+    </div>
     <p v-if="pending" class="picker-note" role="status">正在加载地图…</p>
     <div v-if="failed" class="picker-actions">
       <p class="picker-note" role="status">地图暂不可用，请退出后手填地址和高德坐标。</p>
@@ -147,6 +156,7 @@ onBeforeUnmount(() => { turn++ })
 .picker-suggestions li + li { border-top: 1px solid var(--line); }
 .picker-suggestions button { display: grid; gap: .15rem; padding: .55rem .75rem; width: 100%; text-align: start; background: none; border: 0; color: var(--ink); cursor: pointer; }
 .picker-suggestions button:hover, .picker-suggestions button:focus-visible { background: var(--accent-soft); }
+.picker-viewport { position: relative; }
 .picker-map { height: clamp(16rem, 40vh, 25rem); border-radius: 8px; background: var(--paper); overflow: hidden; }
 .picker-confirm { padding: .7rem; border-radius: 8px; background: var(--accent-soft); }
 </style>

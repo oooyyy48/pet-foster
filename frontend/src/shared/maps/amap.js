@@ -1,9 +1,21 @@
 export const GCJ02 = 'GCJ02'
 export const DEFAULT_CENTER = [105, 34]
+export const ZOOM_RANGE = [2, 20]
 const apiKey = import.meta.env.VITE_AMAP_KEY?.trim()
 const timeout = 8000
 let sdk
 let loadAttempt = 0
+
+export function clampZoom(value) {
+  const level = Number(value)
+  if (!Number.isFinite(level)) return ZOOM_RANGE[0]
+  return Math.min(ZOOM_RANGE[1], Math.max(ZOOM_RANGE[0], Math.round(level)))
+}
+
+export function nextZoomLevel(current, step) {
+  const level = Number(current)
+  return clampZoom((Number.isFinite(level) ? level : ZOOM_RANGE[0]) + (Number(step) || 0))
+}
 
 export function loadAmap() {
   if (!apiKey) return Promise.reject(new Error('未配置地图服务'))

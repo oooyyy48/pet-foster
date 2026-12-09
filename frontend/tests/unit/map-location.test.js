@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { GCJ02, locationPoint, pointOf } from '@/shared/maps/amap'
+import { GCJ02, ZOOM_RANGE, clampZoom, locationPoint, nextZoomLevel, pointOf } from '@/shared/maps/amap'
+import { wheelPixels, wheelSteps } from '@/shared/maps/wheel-zoom'
+import { easeOutCubic, zoomDuration } from '@/shared/maps/zoom-animation'
 import { activeFilters, areaKeys, clearGeo, filterError, filtersFrom, mapBounds } from '@/features/catalog/stay-query'
 import { locationForm, locationKey, locationPayload } from '@/features/institution/profile-form'
 
@@ -36,5 +38,38 @@ describe('map coordinate boundaries', () => {
     expect(() => locationPayload(form)).toThrow(/确认机构位置/)
     form.locationConfirmation = locationKey(form)
     expect(locationPayload(form)).toMatchObject({ address: '新地址', coordinateSystem: GCJ02 })
+  })
+
+  it('keeps zoom steps inside the provider range', () => {
+    expect(clampZoom(0)).toBe(ZOOM_RANGE[0])
+    expect(clampZoom(21)).toBe(ZOOM_RANGE[1])
+    expect(clampZoom('12.6')).toBe(13)
+    expect(clampZoom('not-a-number')).toBe(ZOOM_RANGE[0])
+    expect(nextZoomLevel(4, 1)).toBe(5)
+    expect(nextZoomLevel(ZOOM_RANGE[1], 1)).toBe(ZOOM_RANGE[1])
+    expect(nextZoomLevel(ZOOM_RANGE[0], -1)).toBe(ZOOM_RANGE[0])
+    expect(nextZoomLevel(undefined, 1)).toBe(ZOOM_RANGE[0] + 1)
+  })
+
+  it('normalizes wheel deltas and caps one gesture at three zoom steps', () => {
+    expect(wheelPixels(-120, 0)).toBe(-120)
+    expect(wheelPixels(-3, 1)).toBe(-48)
+    expect(wheelPixels(-1, 2)).toBe(-100)
+    expect(wheelPixels('x')).toBe(0)
+    expect(wheelSteps(0)).toBe(0)
+    expect(wheelSteps(99)).toBe(0)
+    expect(wheelSteps(120)).toBe(1)
+    expect(wheelSteps(-250)).toBe(-2)
+    expect(wheelSteps(900)).toBe(3)
+    expect(wheelSteps(-900)).toBe(-3)
+  })
+
+  it('eases zoom over a bounded duration', () => {
+    expect(zoomDuration(5, 5)).toBe(110)
+    expect(zoomDuration(4, 20)).toBeLessThanOrEqual(260)
+    expect(zoomDuration(4, 6)).toBeGreaterThan(zoomDuration(4, 5))
+    expect(easeOutCubic(0)).toBe(0)
+    expect(easeOutCubic(1)).toBe(1)
+    expect(easeOutCubic(0.5)).toBeCloseTo(0.875)
   })
 })

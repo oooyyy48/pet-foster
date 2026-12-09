@@ -36,9 +36,10 @@ function installAmap(options) {
   const defaultBounds = new Bounds(new LngLat(121.43, 31.20), new LngLat(121.54, 31.27))
   const state = window.__amapTest = { moves: [], maps: [] }
   class TestMap extends Events {
-    constructor(host) {
+    constructor(host, options = {}) {
       super()
       this.host = host
+      this.zoom = Number.isFinite(options.zoom) ? options.zoom : 4
       this.bounds = defaultBounds
       this.markers = []
       this.canvas = document.createElement('div')
@@ -60,8 +61,10 @@ function installAmap(options) {
     }
     destroy() { this.canvas.remove() }
     getBounds() { return this.bounds }
+    getZoom() { return this.zoom }
+    setZoom(zoom) { this.zoom = zoom; this.emit('zoomchange') }
     setBounds(bounds) { this.bounds = bounds; state.moves.push('bounds') }
-    setZoomAndCenter(zoom, point) { state.moves.push([zoom, point]); this.bounds = defaultBounds }
+    setZoomAndCenter(zoom, point) { this.zoom = zoom; state.moves.push([zoom, point]); this.bounds = defaultBounds }
     setFitView() { state.moves.push('fit') }
   }
   window.AMap = {

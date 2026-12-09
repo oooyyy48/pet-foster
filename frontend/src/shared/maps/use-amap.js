@@ -1,5 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { DEFAULT_CENTER, loadAmap } from './amap'
+import { createWheelZoom } from './wheel-zoom'
+import { cancelZoom } from './zoom-animation'
 
 export function useAmap(host, options = {}) {
   const map = shallowRef(null)
@@ -10,12 +12,16 @@ export function useAmap(host, options = {}) {
   let generation = 0
   let stopWaiting
   let observer
+  let detachWheel
 
   function dispose() {
     generation++
     stopWaiting?.()
     observer?.disconnect()
     observer = undefined
+    detachWheel?.()
+    detachWheel = undefined
+    if (instance) cancelZoom(instance)
     map.value = null
     instance?.destroy()
     instance = null
@@ -30,7 +36,10 @@ export function useAmap(host, options = {}) {
       const AMap = await loadAmap()
       if (attempt !== generation || !host.value) return
       const current = new AMap.Map(host.value, {
-        zoom: 4, center: DEFAULT_CENTER, viewMode: '2D', scrollWheel: false,
+        zoom: 4, center: DEFAULT_CENTER, viewMode: '2D',
+        // The SDK's own wheel controller ignores the deltas a mouse sends while
+        // still swallowing page scroll, so wheel zoom lives in wheel-zoom.js.
+        scrollWheel: false, zoomEnable: true, dragEnable: true,
         ...options,
       })
       instance = current
@@ -48,6 +57,7 @@ export function useAmap(host, options = {}) {
       if (attempt !== generation) return
       sdk.value = AMap
       map.value = instance
+      if (host.value) detachWheel = createWheelZoom(current)(host.value)
       if (typeof ResizeObserver !== 'undefined') {
         observer = new ResizeObserver(() => {
           if (host.value?.clientWidth) instance?.resize?.()

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { Crosshair, MapPin } from 'lucide-vue-next'
+import MapControls from '@/shared/maps/MapControls.vue'
 import { locationPoint, pointOf } from '@/shared/maps/amap'
 import { useAmap } from '@/shared/maps/use-amap'
 
@@ -43,15 +44,8 @@ watch([map, () => props.items], ([instance, items]) => {
   if (markers.length) instance.add(markers.map(({ marker }) => marker))
   highlight()
   if (initialized) return
-  if (props.locationView) {
-    instance.setZoomAndCenter(12, props.locationView, true)
-  } else if (props.bounds) {
-    const { west, south, east, north } = props.bounds
-    instance.setBounds(new sdk.value.Bounds(new sdk.value.LngLat(Number(west), Number(south)),
-      new sdk.value.LngLat(Number(east), Number(north))), true)
-  } else if (!items) return
-  else if (markers.length === 1) instance.setZoomAndCenter(14, markers[0].point, true)
-  else if (markers.length) instance.setFitView(markers.map(({ marker }) => marker), true, [40, 40, 40, 40], 14)
+  if (!props.locationView && !props.bounds && !items) return
+  fitView()
   initialized = true
 })
 
@@ -61,6 +55,22 @@ watch(() => props.locationView, (point) => {
   initialized = true
   map.value.setZoomAndCenter(12, point, true)
 })
+
+function fitView(immediate = true) {
+  const instance = map.value
+  if (!instance) return
+  if (props.locationView) instance.setZoomAndCenter(12, props.locationView, immediate)
+  else if (props.bounds) {
+    const { west, south, east, north } = props.bounds
+    instance.setBounds(new sdk.value.Bounds(new sdk.value.LngLat(Number(west), Number(south)),
+      new sdk.value.LngLat(Number(east), Number(north))), immediate)
+  } else if (markers.length === 1) instance.setZoomAndCenter(14, markers[0].point, immediate)
+  else if (markers.length) instance.setFitView(markers.map(({ marker }) => marker), immediate, [40, 40, 40, 40], 14)
+}
+
+function resetView() {
+  fitView(false)
+}
 
 function highlight() {
   for (const { button, marker, item } of markers) {
@@ -98,6 +108,7 @@ function searchHere() {
         <p role="status">地图暂不可用。可继续使用机构列表。</p>
         <button type="button" class="button button-quiet" @click="retry">重试地图</button>
       </div>
+      <MapControls v-if="map" :map="map" :reset="resetView" hint="拖动平移，滚轮或双指缩放" />
     </div>
     <p v-if="viewportNotice" class="map-note" role="status">{{ viewportNotice }}</p>
     <p v-else-if="map && items?.length && !items.some(locationPoint)" class="map-note" role="status">本页暂无可在地图显示的机构点位。</p>
