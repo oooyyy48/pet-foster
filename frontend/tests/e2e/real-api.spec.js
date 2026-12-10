@@ -143,6 +143,10 @@ test('real API covers account roles, review states, payloads and revoked session
       ...auth(institutionToken),
       data: { name: '测试套餐', petSpecies: 'CAT', nightlyPrice: '45.00', defaultCapacity: 2, description: '测试套餐' },
     }), 201)
+    const serviceDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+    await read(await request.put(api + '/institution/services/' + service.data.id + '/capacity-days', {
+      ...auth(institutionToken), data: { checkIn: serviceDay(2), checkOut: serviceDay(10) },
+    }))
     await read(await request.patch(api + '/institution/services/' + service.data.id + '/status', {
       ...auth(institutionToken), data: { status: 'ACTIVE' },
     }))

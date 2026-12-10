@@ -15,6 +15,8 @@ export function notificationTarget(role, entry) {
       if (role === 'ADMIN') return { name: 'admin-institution-review', params: { id } }
       if (role === 'INSTITUTION') return { name: 'institution-review-history', query: { reviewId: id } }
       return null
+    case 'SERVICE_PACKAGE':
+      return role === 'INSTITUTION' ? { name: 'institution-capacity', params: { id } } : null
     default:
       return null
   }

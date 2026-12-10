@@ -120,15 +120,15 @@ class PhaseTwoMySqlTest {
             assertThat(files.count()).isGreaterThanOrEqualTo(2);
         }
 
-        for (String id : List.of(cats, catsSecond, dogs)) {
-            send("PATCH", "/institution/services/" + id + "/status", owner, Map.of("status", "ACTIVE"), 200);
-        }
         LocalDate start = LocalDate.now().plusDays(10);
         LocalDate next = start.plusDays(1);
         LocalDate end = start.plusDays(2);
         setDays(owner, cats, start, next, null, 200);
         setDays(owner, catsSecond, next, end, null, 200);
         setDays(owner, dogs, start, end, 3, 200);
+        for (String id : List.of(cats, catsSecond, dogs)) {
+            send("PATCH", "/institution/services/" + id + "/status", owner, Map.of("status", "ACTIVE"), 200);
+        }
         var dateQuery = "&checkIn=" + start + "&checkOut=" + end;
         String search = "/institutions?cityCode=310100&petSpecies=CAT&minPrice=50&maxPrice=70" + dateQuery;
         String publicSearch = search + "&keyword=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8);
@@ -240,6 +240,54 @@ class PhaseTwoMySqlTest {
         assertThat(send("GET", "/pets", owner, null, 200).path("total").asInt()).isZero();
         assertThat(send("GET", "/pets?includeArchived=true", owner, null, 200).path("total").asInt()).isEqualTo(1);
         send("PUT", "/pets/" + id, owner, pet, 409);
+    }
+
+    @Test
+    void packageRulesArchiveAndCoverageFollowProductRules() throws Exception {
+        var owner = registerAndLogin("INSTITUTION");
+        var admin = login(ADMIN);
+        var keyword = "规则套餐" + ThreadLocalRandom.current().nextInt(1000000);
+        var profile = new java.util.HashMap<>(Map.of(
+                "name", keyword, "description", "规则验证", "cityCode", "310100", "address", "规则路 1 号",
+                "longitude", 121.473701, "latitude", 31.230416, "timeZone", "Asia/Shanghai",
+                "contactName", "规则联系人", "contactPhone", "19900009002",
+                "openingHours", Map.of("MON", "09:00-18:00")));
+        profile.put("coordinateSystem", "GCJ02");
+        byte[] pdf = "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
+        var document = upload(owner, "INSTITUTION_DOCUMENT", "license.pdf", "application/pdf", pdf, 201).path("id").asString();
+        var submission = send("POST", "/institution/review-submissions", owner,
+                Map.of("profile", profile, "documents", List.of(Map.of("documentType", "LICENSE", "fileId", document))), 201);
+        decide(admin, submission.path("id").asString(), "APPROVED");
+
+        var created = send("POST", "/institution/services", owner, Map.of(
+                "name", keyword, "petSpecies", "CAT", "nightlyPrice", "50.00", "defaultCapacity", 2,
+                "description", "规则验证", "cancellationRuleOverride",
+                Map.of("beforeCheckInRatio", 0.75, "afterCheckInRatio", 0.25)), 201);
+        String serviceId = created.path("id").asString();
+        assertThat(created.path("cancellationRuleOverride").path("beforeCheckInRatio").decimalValue())
+                .isEqualByComparingTo("0.75");
+
+        var updated = send("PUT", "/institution/services/" + serviceId, owner, Map.of(
+                "name", keyword, "petSpecies", "CAT", "nightlyPrice", "50.00", "defaultCapacity", 2,
+                "description", "规则验证"), 200);
+        assertThat(updated.path("cancellationRuleOverride").isNull()).isTrue();
+
+        send("PATCH", "/institution/services/" + serviceId + "/status", owner, Map.of("status", "ACTIVE"), 409);
+
+        LocalDate start = LocalDate.now().plusDays(2);
+        setDays(owner, serviceId, start, start.plusDays(5), null, 200);
+        send("PATCH", "/institution/services/" + serviceId + "/status", owner, Map.of("status", "ACTIVE"), 200);
+        var listed = send("GET", "/institution/services", owner, null, 200);
+        assertThat(listed.path("items").get(0).path("bookableDays").asInt()).isEqualTo(5);
+
+        send("DELETE", "/institution/services/" + serviceId, owner, null, 200);
+        assertThat(send("GET", "/institution/services", owner, null, 200).path("total").asLong()).isZero();
+        var archived = send("GET", "/institution/services?archived=true", owner, null, 200);
+        assertThat(archived.path("total").asLong()).isEqualTo(1);
+        assertThat(archived.path("items").get(0).path("status").asString()).isEqualTo("INACTIVE");
+
+        send("POST", "/institution/services/" + serviceId + "/restore", owner, null, 200);
+        assertThat(send("GET", "/institution/services", owner, null, 200).path("total").asLong()).isEqualTo(1);
     }
 
     private void decide(String admin, String id, String decision) throws Exception {

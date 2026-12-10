@@ -39,10 +39,10 @@ async function prepareOrder(request, customer, admin, password) {
     name: '猫咪寄养', petSpecies: 'CAT', nightlyPrice: '45.00', defaultCapacity: 2, description: '联调套餐',
   }, institution, 201)
   const servicePath = '/institution/services/' + service.id
-  await apiData(request, 'PATCH', servicePath + '/status', { status: 'ACTIVE' }, institution)
   const date = (offset) => new Date(Date.now() + (offset * 24 + 8) * 3600000).toISOString().slice(0, 10)
   const stay = { checkIn: date(2), checkOut: date(3) }
   await apiData(request, 'PUT', servicePath + '/capacity-days', stay, institution)
+  await apiData(request, 'PATCH', servicePath + '/status', { status: 'ACTIVE' }, institution)
   const pet = await apiData(request, 'POST', '/pets', { name: '验收猫咪', species: 'CAT' }, customerToken, 201)
   return apiData(request, 'POST', '/orders', {
     ...stay, requestId: randomUUID(), serviceId: service.id, petId: pet.id,

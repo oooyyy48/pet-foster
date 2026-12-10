@@ -90,12 +90,12 @@ V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分�
 | `POST/GET /institution/review-submissions` | 提交 `profile` 和 `documents`，或分页读取本机构审核历史。文档项含 `documentType` 与 `fileId`。驳回后提交会生成新批次 |
 | `GET /admin/institutions/reviews`、`GET/PATCH /admin/institutions/reviews/{id}` | 默认列出待审批次，可传 `status`。审批提交 `decision`（`APPROVED` 或 `REJECTED`）与非空 `note`，同步写入审计和通知待投递任务 |
 | `PUT /institution/profile/environment-media` | 传入有序的 `fileIds` 替换机构环境图，传空列表移除关联 |
-| `GET/POST /institution/services`、`GET/PUT /institution/services/{id}`、`PATCH /institution/services/{id}/status` | 创建、读取、改价和启停套餐。新套餐为 `INACTIVE`，机构审核通过后可设为 `ACTIVE` |
+| `GET/POST /institution/services`、`GET/PUT /institution/services/{id}`、`PATCH /institution/services/{id}/status`、`DELETE /institution/services/{id}`、`POST /institution/services/{id}/restore` | 创建、读取、改价、启停、归档和恢复套餐。新套餐为 `INACTIVE`，机构审核通过后可设为 `ACTIVE`；启用要求未来 30 天内至少有一个可售日期。归档会同时停用套餐，存在未结束预约时拒绝归档；列表用 `archived=true` 查看已归档套餐 |
 | `GET/PUT /institution/services/{id}/capacity-days` | 读取按日容量或批量设置。范围使用 `checkIn`、`checkOut`，写入可选 `capacity`。省略容量时只开放缺失日期，使用套餐默认容量。显式容量低于任意一晚已占数量时整批失败 |
 | `GET /institutions`、`GET /institutions/{id}` | 列表和地图共用搜索接口。公开详情返回营业时间、位置、评分、环境图 URL 和有效套餐 |
 | `GET /services/{id}`、`GET /services/{id}/availability` | 读取可公开套餐与日期区间的逐日可用量。顶层 `available` 为整段可用量的最小值。未开放的日期显示 `open=false`，可用量为 0 |
 
-机构资料字段为 `name`、`description`、六位 `cityCode`、`address`、`longitude`、`latitude`、IANA `timeZone`、`contactName`、`contactPhone`、`openingHours`。营业时间示例为 `{"MON":"09:00-18:00","SUN":"CLOSED"}`。套餐字段为 `name`、`petSpecies`、`nightlyPrice`、`defaultCapacity` 和 `description`。返回的价格使用十进制字符串。
+机构资料字段为 `name`、`description`、六位 `cityCode`、`address`、`longitude`、`latitude`、IANA `timeZone`、`contactName`、`contactPhone`、`openingHours`。营业时间示例为 `{"MON":"09:00-18:00","SUN":"CLOSED"}`。套餐字段为 `name`、`petSpecies`、`nightlyPrice`、`defaultCapacity`、`description` 和可选的 `cancellationRuleOverride`；规则对象包含 `beforeCheckInRatio`、`afterCheckInRatio`，可选 `version` 和 `roundingMode`，留空时使用平台默认规则。机构套餐列表和详情返回 `cancellationRuleOverride`；列表还会返回未来 30 天可售天数 `bookableDays`。返回的价格使用十进制字符串。
 
 公开搜索支持 `cityCode`、`keyword`、`petSpecies`、`minPrice`、`maxPrice`、`minRating`、`checkIn`、`checkOut`、`longitude`、`latitude`、`radiusKm` 和 `sort`。排序可选 `RATING`、`PRICE`、`DISTANCE`，默认按评分排序。距离排序和半径筛选需要同时传经纬度。分页参数为 `page` 和 `pageSize`，默认 1 和 20，单页最多 100 条。
 

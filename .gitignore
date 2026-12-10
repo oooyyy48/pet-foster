@@ -17,5 +17,6 @@
 /log/
 /out/
 **/.impeccable/
+.oil-ui/
 .DS_Store
 Thumbs.db

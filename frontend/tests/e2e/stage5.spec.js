@@ -55,8 +55,8 @@ test('operational reports, account state, version conflicts and overdue order ac
       name, petSpecies: 'CAT', nightlyPrice: '40.00', defaultCapacity: 25, description: '联调套餐',
     }, 201)
     const path = '/institution/services/' + service.id
-    await call(request, 'PATCH', path + '/status', token, { status: 'ACTIVE' })
     await call(request, 'PUT', path + '/capacity-days', token, { checkIn: day(1), checkOut: day(5) })
+    await call(request, 'PATCH', path + '/status', token, { status: 'ACTIVE' })
     return service
   }
   const service = await facility(ownerToken, '报表联调机构')

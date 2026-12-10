@@ -16,6 +16,13 @@ public interface NotificationOutboxMapper {
 
     @Insert("""
             INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
+            VALUES (#{key}, #{recipient}, #{category}, #{title}, #{content}, #{resourceType}, #{resourceId})
+            ON DUPLICATE KEY UPDATE event_key = notification_outbox.event_key
+            """)
+    int enqueueOnce(String key, long recipient, String category, String title, String content, String resourceType, long resourceId);
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
             SELECT #{key}, id, 'COMPLAINT', '收到新的投诉', '有一条订单投诉需要处理。', 'COMPLAINT', #{complaint}
             FROM account WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id
             """)

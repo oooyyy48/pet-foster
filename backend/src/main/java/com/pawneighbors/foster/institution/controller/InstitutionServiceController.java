@@ -34,8 +34,9 @@ public class InstitutionServiceController {
     @GetMapping
     public ApiResponse<PageResult<ServicePackageResponse>> list(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
-            @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize) {
-        return ApiResponse.success(packages.list(actor, page, pageSize));
+            @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize,
+            @RequestParam(defaultValue = "false") boolean archived) {
+        return ApiResponse.success(packages.list(actor, page, pageSize, archived));
     }
 
     @GetMapping("/{id}")
@@ -60,6 +61,18 @@ public class InstitutionServiceController {
     public ApiResponse<ServicePackageResponse> changeStatus(@AuthenticationPrincipal CurrentActor actor,
             @PathVariable @Positive long id, @Valid @RequestBody ServiceStatusRequest request) {
         return ApiResponse.success(packages.setStatus(actor, id, request.status()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<ServicePackageResponse> archive(@AuthenticationPrincipal CurrentActor actor,
+            @PathVariable @Positive long id) {
+        return ApiResponse.success(packages.archive(actor, id));
+    }
+
+    @PostMapping("/{id}/restore")
+    public ApiResponse<ServicePackageResponse> restore(@AuthenticationPrincipal CurrentActor actor,
+            @PathVariable @Positive long id) {
+        return ApiResponse.success(packages.restore(actor, id));
     }
 
     @GetMapping("/{id}/capacity-days")

@@ -20,6 +20,8 @@ public enum ErrorCode {
     LOCATION_CHANGE_HAS_OPEN_ORDERS(HttpStatus.CONFLICT, "机构还有未结束的预约，暂不能通过改址"),
     STATE_CONFLICT(HttpStatus.CONFLICT, "当前状态不允许此操作"),
     CAPACITY_CONFLICT(HttpStatus.CONFLICT, "容量不能低于已占数量"),
+    SERVICE_NOT_BOOKABLE(HttpStatus.CONFLICT, "请先开放未来 30 天内的日容量，再启用套餐"),
+    SERVICE_HAS_OPEN_ORDERS(HttpStatus.CONFLICT, "该套餐还有未结束的预约，暂不能归档"),
     FILE_SIZE_INVALID(HttpStatus.CONTENT_TOO_LARGE, "文件为空或超过上传限制"),
     FILE_TYPE_INVALID(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "文件格式不受支持"),
     NO_AVAILABILITY(HttpStatus.CONFLICT, "所选日期容量不足或未开放"),

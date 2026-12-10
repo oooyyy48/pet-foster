@@ -52,7 +52,7 @@ public class PublicInstitutionController {
 
     @GetMapping("/services/{id}")
     public ApiResponse<ServicePackageResponse> service(@PathVariable @Positive long id) {
-        return ApiResponse.success(institutions.requirePublicPackage(id).toResponse());
+        return ApiResponse.success(institutions.packageDetail(id));
     }
 
     @GetMapping("/services/{id}/availability")

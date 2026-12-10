@@ -87,8 +87,8 @@ test('fulfillment, private media, notifications, community and checked-in refund
     const service = await call(request, 'POST', '/institution/services', ownerToken, {
       name: '履约联调套餐', petSpecies: 'CAT', nightlyPrice: '40.00', defaultCapacity: 4, description: '联调套餐',
     }, 201)
-    await call(request, 'PATCH', '/institution/services/' + service.id + '/status', ownerToken, { status: 'ACTIVE' })
     await call(request, 'PUT', '/institution/services/' + service.id + '/capacity-days', ownerToken, { checkIn: day(0), checkOut: day(3) })
+    await call(request, 'PATCH', '/institution/services/' + service.id + '/status', ownerToken, { status: 'ACTIVE' })
     const pet = await call(request, 'POST', '/pets', customerToken, { name: '小圆', species: 'CAT' }, 201)
     await call(request, 'POST', '/wallet/demo-topups', customerToken, { requestId: randomUUID(), amount: '300.00' })
 

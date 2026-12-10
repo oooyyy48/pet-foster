@@ -61,6 +61,10 @@ foster:
   booking:
     timeout-job-enabled: ${ORDER_TIMEOUT_JOB_ENABLED:true}
     timeout-scan-delay: ${ORDER_TIMEOUT_SCAN_DELAY:PT30S}
+  capacity:
+    reminder-enabled: ${CAPACITY_REMINDER_ENABLED:true}
+    reminder-delay: ${CAPACITY_REMINDER_DELAY:PT24H}
+    reminder-initial-delay: ${CAPACITY_REMINDER_INITIAL_DELAY:PT10M}
   notification:
     delivery-enabled: ${NOTIFICATION_DELIVERY_ENABLED:true}
     delivery-delay: ${NOTIFICATION_DELIVERY_DELAY:PT5S}

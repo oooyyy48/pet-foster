@@ -50,8 +50,8 @@ for (const width of [390, 1280]) {
     const serviceFields = { name: '阶段三猫咪寄养', petSpecies: 'CAT', nightlyPrice: '45.00', defaultCapacity: 4, description: '联调套餐' }
     const service = await send(request, 'POST', '/institution/services', serviceFields, ownerToken, 201)
     const servicePath = '/institution/services/' + service.id
-    await send(request, 'PATCH', servicePath + '/status', { status: 'ACTIVE' }, ownerToken)
     await send(request, 'PUT', servicePath + '/capacity-days', { checkIn: day(2), checkOut: day(10) }, ownerToken)
+    await send(request, 'PATCH', servicePath + '/status', { status: 'ACTIVE' }, ownerToken)
     const pet = await send(request, 'POST', '/pets', { name: '小圆', species: 'CAT' }, customerToken, 201)
     const secondPet = await send(request, 'POST', '/pets', { name: '小点', species: 'CAT' }, customerToken, 201)
 

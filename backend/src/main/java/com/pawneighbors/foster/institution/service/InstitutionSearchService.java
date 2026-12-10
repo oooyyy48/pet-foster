@@ -9,6 +9,7 @@ import com.pawneighbors.foster.institution.dto.request.InstitutionSearchRequest;
 import com.pawneighbors.foster.institution.dto.response.AvailabilityResponse;
 import com.pawneighbors.foster.institution.dto.response.InstitutionSearchResponse;
 import com.pawneighbors.foster.institution.dto.response.PublicInstitutionResponse;
+import com.pawneighbors.foster.institution.dto.response.ServicePackageResponse;
 import com.pawneighbors.foster.institution.entity.InstitutionEntity;
 import com.pawneighbors.foster.institution.entity.InstitutionSearchRow;
 import com.pawneighbors.foster.institution.entity.ServicePackageEntity;
@@ -60,7 +61,7 @@ public class InstitutionSearchService {
 
     public PublicInstitutionResponse detail(long id) {
         var institution = requirePublicInstitution(id);
-        var services = search.publicPackages(id).stream().map(ServicePackageEntity::toResponse).toList();
+        var services = search.publicPackages(id).stream().map(service -> service.toResponse(json)).toList();
         var photos = institutions.mediaIds(id).stream().map(file -> "/api/v1/institutions/" + id + "/media/" + file).toList();
         return new PublicInstitutionResponse(Long.toString(id), institution.name(), institution.description(),
                 institution.cityCode(), institution.address(), institution.longitude(), institution.latitude(), institution.coordinateSystem(), institution.timeZone(),
@@ -81,6 +82,10 @@ public class InstitutionSearchService {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return service;
+    }
+
+    public ServicePackageResponse packageDetail(long id) {
+        return requirePublicPackage(id).toResponse(json);
     }
 
     public AvailabilityResponse availability(long serviceId, StayRange range) {

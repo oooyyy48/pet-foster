@@ -14,11 +14,13 @@ export const reviewDetail = (id, signal) => http.get(reviewBase + '/' + id, { si
 export const decideReview = (id, data, signal) => http.patch(reviewBase + '/' + id, data, { signal })
 
 const serviceBase = '/institution/services'
-export const listServices = (page, signal) => http.get(serviceBase, { params: { page }, signal })
+export const listServices = (page, archived, signal) => http.get(serviceBase, { params: { page, archived }, signal })
 export const getService = (id, signal) => http.get(serviceBase + '/' + id, { signal })
 export const saveService = (id, data, signal) => id
   ? http.put(serviceBase + '/' + id, data, { signal })
   : http.post(serviceBase, data, { signal })
 export const setServiceStatus = (id, status, signal) => http.patch(serviceBase + '/' + id + '/status', { status }, { signal })
+export const archiveService = (id, signal) => http.delete(serviceBase + '/' + id, { signal })
+export const restoreService = (id, signal) => http.post(serviceBase + '/' + id + '/restore', null, { signal })
 export const listCapacity = (id, params, signal) => http.get(serviceBase + '/' + id + '/capacity-days', { params, signal })
 export const setCapacity = (id, data, signal) => http.put(serviceBase + '/' + id + '/capacity-days', data, { signal })

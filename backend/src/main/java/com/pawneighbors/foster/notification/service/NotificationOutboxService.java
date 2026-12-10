@@ -50,4 +50,12 @@ public class NotificationOutboxService {
         outbox.notifyInstitution("institution-review:decided:" + reviewId, "机构改址审核结果",
                 approved ? "改址已通过，公开地址已更新。" : "改址未通过，仍按原址营业。请查看审核意见。", reviewId, recipient);
     }
+
+    public void capacityWarning(String key, long recipient, long serviceId, String institutionName,
+                                String serviceName, int bookableDays) {
+        outbox.enqueueOnce(key, recipient, "SERVICE_CAPACITY", "套餐档期不足",
+                "机构「" + institutionName + "」的套餐「" + serviceName + "」未来 30 天仅有 " + bookableDays
+                        + " 天可预订，请及时在日容量中开放日期。",
+                "SERVICE_PACKAGE", serviceId);
+    }
 }
