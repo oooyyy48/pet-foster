@@ -1,7 +1,8 @@
 <script setup>
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
-import { computed, nextTick, reactive, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ArrowRight, ClipboardList, Clock3, RefreshCw, ShieldAlert } from 'lucide-vue-next'
 import { useRead } from '@/shared/composables/request'
 import { dateInZone, formatTime, pageNumber } from '@/shared/lib/fields'
 import PageLinks from '@/shared/ui/PageLinks.vue'
@@ -12,7 +13,7 @@ import CustomerOrderCard from './CustomerOrderCard.vue'
 import OrderStatusBadge from './OrderStatusBadge.vue'
 import { groupCustomerOrders } from './customer-order-presentation'
 import { orderStatuses } from './status'
-import { exceptions } from './exceptions'
+import { exceptions, orderExceptions } from './exceptions'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,6 +50,46 @@ const customerSections = computed(() => [
   { key: 'upcoming', title: '即将入住', description: '已经确认的后续安排', items: customerGroups.value.upcoming },
   { key: 'history', title: '历史预约', description: '已完成、已取消和已退款的记录', items: customerGroups.value.history },
 ].filter(section => section.items.length))
+const now = ref(Date.now())
+let clock
+onMounted(() => { clock = setInterval(() => { now.value = Date.now() }, 60_000) })
+onBeforeUnmount(() => clearInterval(clock))
+
+const adminItems = computed(() => orders.data.value?.items || [])
+const adminFiltered = computed(() => Boolean(filters.value.orderNo || filters.value.institutionId
+  || filters.value.status || filters.value.exception))
+const exceptionFilters = computed(() => [{ value: '', label: '全部订单' },
+  ...Object.entries(exceptions).map(([value, label]) => ({ value, label }))])
+
+function setException(value) {
+  if (value === filters.value.exception) return
+  router.push({ query: clean({
+    orderNo: filters.value.orderNo, institutionId: filters.value.institutionId,
+    status: filters.value.status, exception: value,
+  }) })
+}
+
+function orderTask(order) {
+  if (orderExceptions(order, now.value).length) return '处理异常'
+  if (order.status === 'PENDING_CONFIRMATION') return '查看接单进度'
+  if (order.status === 'REFUND_PENDING') return '查看退款进度'
+  return '查看详情'
+}
+
+function orderDeadline(order) {
+  if (order.status === 'AWAITING_PAYMENT' && order.payDeadlineAt) {
+    return '付款截止 ' + formatTime(order.payDeadlineAt, order.timeZone)
+  }
+  if (order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt) {
+    return '接单截止 ' + formatTime(order.confirmationDeadlineAt, order.timeZone)
+  }
+  return ''
+}
+
+function petInitial(name) {
+  return (name || '宠').trim().slice(0, 1)
+}
+
 const clean = (query) => Object.fromEntries(Object.entries(query).filter(([, value]) => value))
 const toPage = (page) => ({ query: { ...clean(filters.value), page } })
 const filtered = computed(() => !!(filters.value.status || filters.value.keyword || filters.value.from || filters.value.to
@@ -82,7 +123,20 @@ function search() {
 
 <template>
   <header class="page-heading" data-page-enter="shell">
-    <h1>{{ route.meta.title }}</h1>
+    <div v-if="admin" class="admin-heading-copy">
+      <h1>{{ route.meta.title }}</h1>
+      <p>处理逾期与异常订单，核对平台全部预约的履约进度与金额。</p>
+    </div>
+    <h1 v-else>{{ route.meta.title }}</h1>
+    <div v-if="admin" class="admin-head-actions">
+      <span v-if="orders.data.value && !orders.pending.value" class="admin-total">
+        <ClipboardList :size="14" aria-hidden="true" /> 共 {{ orders.data.value.total }} 笔
+      </span>
+      <button type="button" class="button button-quiet" :disabled="orders.pending.value" @click="orders.reload">
+        <RefreshCw :size="15" :class="{ 'is-spinning': orders.pending.value }" aria-hidden="true" />
+        {{ orders.pending.value ? '刷新中…' : '刷新' }}
+      </button>
+    </div>
     <RouterLink v-if="role === 'customer'" class="button button-primary" :to="{ name: 'institutions' }">查找寄养机构</RouterLink>
   </header>
   <nav v-if="role === 'customer'" class="actions work-form" aria-label="预约分组" data-page-enter="shell">
@@ -91,13 +145,21 @@ function search() {
       :aria-current="filters.group === key ? 'true' : undefined"
       :to="{ name: 'customer-orders', query: { group: key === 'all' ? undefined : key, keyword: filters.keyword || undefined } }">{{ label }}</RouterLink>
   </nav>
-  <form v-if="admin" class="actions work-form" data-page-enter="shell" @submit.prevent="search">
-    <label class="form-field">订单号<input v-model.trim="draft.orderNo" maxlength="64" /></label>
-    <label class="form-field">机构 ID<input v-model.trim="draft.institutionId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" /></label>
-    <label class="form-field">订单状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, value) in orderStatuses" :key="value" :value="value">{{ label }}</option></select></label>
-    <label class="form-field">异常类别<select v-model="draft.exception"><option value="">全部订单</option><option v-for="(label, value) in exceptions" :key="value" :value="value">{{ label }}</option></select></label>
-    <button type="submit" class="button button-primary">筛选订单</button>
-  </form>
+  <template v-if="admin">
+    <nav class="exception-tabs" data-page-enter="shell" aria-label="异常筛选">
+      <button v-for="option in exceptionFilters" :key="option.value || 'all'" type="button" class="exception-tab"
+        :class="{ 'is-active': filters.exception === option.value }" :aria-pressed="filters.exception === option.value"
+        @click="setException(option.value)">{{ option.label }}</button>
+    </nav>
+    <form class="admin-filters" data-page-enter="shell" @submit.prevent="search">
+      <label class="form-field">订单号<input v-model.trim="draft.orderNo" maxlength="64" /></label>
+      <label class="form-field">机构 ID<input v-model.trim="draft.institutionId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" /></label>
+      <label class="form-field">订单状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, value) in orderStatuses" :key="value" :value="value">{{ label }}</option></select></label>
+      <label class="form-field">异常类别<select v-model="draft.exception"><option value="">全部订单</option><option v-for="(label, value) in exceptions" :key="value" :value="value">{{ label }}</option></select></label>
+      <button type="submit" class="button button-primary">筛选订单</button>
+      <RouterLink v-if="adminFiltered" class="button button-quiet" :to="{ name: 'admin-orders', query: {} }">清空筛选</RouterLink>
+    </form>
+  </template>
   <form v-else-if="institution" class="actions work-form" data-page-enter="shell" @submit.prevent="search">
     <label class="form-field">订单号、宠物或客户<input v-model.trim="draft.keyword" type="search" maxlength="80" /></label>
     <label class="form-field">订单状态<select v-model="draft.status"><option value="">全部状态</option><option v-for="(label, value) in orderStatuses" :key="value" :value="value">{{ label }}</option></select></label>
@@ -117,7 +179,71 @@ function search() {
     </label>
     <button type="submit" class="button button-quiet">筛选预约</button>
   </form>
-  <ReadState page-entrance :pending="orders.pending.value" :error="orders.error.value" @retry="orders.reload">
+  <template v-if="admin">
+    <span hidden :data-page-enter-state="orders.pending.value ? 'pending' : orders.error.value ? 'settled' : 'ready'" />
+    <section v-if="orders.pending.value" class="admin-skeletons" role="status" aria-busy="true" aria-label="正在读取平台订单">
+      <p class="visually-hidden">正在读取…</p>
+      <div v-for="n in 4" :key="n" class="order-skeleton" aria-hidden="true">
+        <span class="skeleton-avatar" />
+        <span class="skeleton-line" />
+        <span class="skeleton-pill" />
+      </div>
+    </section>
+    <section v-else-if="orders.error.value" class="admin-state" data-tone="error" role="alert">
+      <span class="state-icon" aria-hidden="true"><ShieldAlert :size="20" /></span>
+      <div class="state-copy">
+        <h2>{{ orders.error.value.status === 403 ? '没有访问权限' : '订单列表读取失败' }}</h2>
+        <p>{{ orders.error.value.message }}</p>
+        <p v-if="orders.error.value.requestId" class="state-ref">请求编号 {{ orders.error.value.requestId }}</p>
+      </div>
+      <button type="button" class="button button-quiet" @click="orders.reload">重新加载</button>
+    </section>
+    <section v-else-if="!adminItems.length" class="admin-state" data-tone="empty" role="status">
+      <span class="state-icon" aria-hidden="true"><ClipboardList :size="20" /></span>
+      <div class="state-copy">
+        <h2>{{ adminFiltered ? '没有匹配的订单' : '暂无平台订单' }}</h2>
+        <p>{{ adminFiltered ? '当前筛选条件下没有订单，可以清空筛选后重试。' : '平台还没有产生预约订单。' }}</p>
+      </div>
+      <RouterLink v-if="adminFiltered" class="button button-quiet" :to="{ name: 'admin-orders', query: {} }">清空筛选</RouterLink>
+      <button v-else type="button" class="button button-quiet" @click="orders.reload">刷新列表</button>
+    </section>
+    <template v-else>
+      <ul class="admin-order-list plain-list" aria-label="平台订单">
+        <li v-for="order in adminItems" :id="'order-row-' + order.id" :key="order.id" class="admin-order-card"
+          :data-status="order.status" data-page-enter="row">
+          <div class="order-card-head">
+            <span class="order-avatar" aria-hidden="true">{{ petInitial(order.petName) }}</span>
+            <div class="order-identity">
+              <p class="order-institution">{{ order.institutionName || '机构 #' + order.institutionId }}</p>
+              <p class="order-sub">{{ order.petName || '宠物' }} · {{ order.customerName || '客户 #' + order.customerAccountId }}</p>
+            </div>
+            <div class="order-badges">
+              <OrderStatusBadge :status="order.status" />
+              <span v-for="key in orderExceptions(order, now)" :key="key" class="exception-pill" :data-tone="key">{{ exceptions[key] }}</span>
+            </div>
+          </div>
+          <dl class="order-facts">
+            <div><dt>订单号</dt><dd class="tabular">{{ order.orderNo }}</dd></div>
+            <div><dt>套餐</dt><dd>{{ order.serviceName }}</dd></div>
+            <div><dt>寄养日期</dt><dd>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.nights }} 晚</dd></div>
+            <div><dt>订单金额</dt><dd class="money-value"><MoneyAmount :value="order.totalAmount" /></dd></div>
+          </dl>
+          <div class="order-card-foot">
+            <p v-if="orderDeadline(order)" class="order-deadline">
+              <Clock3 :size="14" aria-hidden="true" /> {{ orderDeadline(order) }}
+            </p>
+            <p v-else-if="order.createdAt" class="order-created">下单于 {{ formatTime(order.createdAt, order.timeZone) }}</p>
+            <RouterLink class="order-open" :to="{ name: 'admin-order', params: { id: order.id }, query: route.query }">
+              <span>{{ orderTask(order) }}</span>
+              <ArrowRight :size="15" aria-hidden="true" />
+            </RouterLink>
+          </div>
+        </li>
+      </ul>
+      <PageLinks v-if="orders.data.value" :result="orders.data.value" :to-page="toPage" />
+    </template>
+  </template>
+  <ReadState v-else page-entrance :pending="orders.pending.value" :error="orders.error.value" @retry="orders.reload">
     <StatusBlock v-if="!orders.data.value?.items.length" :title="filtered ? '没有匹配的预约' : '暂无预约'">
       <RouterLink v-if="filtered" class="button button-quiet" :to="{ name: role + '-orders', query: {} }">清除筛选</RouterLink>
       <RouterLink v-else-if="role === 'customer'" class="button button-quiet" :to="{ name: 'institutions' }">查找机构</RouterLink>
@@ -161,17 +287,6 @@ function search() {
         </li>
       </ul>
     </template>
-    <ul v-else class="records plain-list">
-      <li v-for="order in orders.data.value.items" :key="order.id" data-page-enter="row">
-        <div class="page-heading">
-          <div>
-            <RouterLink :to="{ name: role + '-order', params: { id: order.id }, query: route.query }">{{ order.serviceName }}</RouterLink>
-            <p>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.nights }} 晚</p><p>{{ order.orderNo }}</p>
-          </div>
-          <div><span class="order-status">{{ orderStatuses[order.status] }}</span><p class="money-value"><MoneyAmount :value="order.totalAmount" /></p></div>
-        </div>
-      </li>
-    </ul>
     <PageLinks v-if="orders.data.value" :result="orders.data.value" :to-page="toPage" />
   </ReadState>
 </template>
@@ -217,5 +332,185 @@ function search() {
   color: var(--muted);
   font-size: .8rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* —— 平台订单 —— */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tabular { font-variant-numeric: tabular-nums; }
+.is-spinning { animation: platform-order-spin .9s linear infinite; }
+@keyframes platform-order-spin { to { rotate: 360deg; } }
+
+.admin-heading-copy p { margin-top: .35rem; color: var(--muted); font-size: .95rem; }
+.admin-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.admin-head-actions .button { gap: .4rem; }
+.admin-total {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .32rem .7rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.exception-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.15rem; }
+.exception-tab {
+  min-height: 36px;
+  padding: .3rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.exception-tab:hover { border-color: var(--accent); color: var(--ink); }
+.exception-tab.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .6rem;
+  margin-top: .9rem;
+  padding: .75rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-filters .form-field { flex: 1 1 11rem; min-width: 9rem; }
+.admin-filters .button { flex: none; }
+
+.admin-skeletons { display: grid; gap: .7rem; margin-top: 1.2rem; }
+.order-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.05rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.skeleton-avatar { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--tint); }
+.skeleton-line { flex: 1; height: .9rem; border-radius: 6px; background: var(--tint); }
+.skeleton-pill { width: 5rem; height: 1.5rem; border-radius: 999px; background: var(--tint); }
+
+.admin-state {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  flex-wrap: wrap;
+  margin-top: 1.2rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.admin-state .state-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--tint); color: var(--muted); }
+.admin-state[data-tone="error"] .state-icon { background: var(--error-soft); color: var(--error); }
+.admin-state .state-copy { flex: 1; min-width: 0; }
+.admin-state h2 { margin: 0; font-size: 1.02rem; }
+.admin-state p { margin-top: .2rem; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.state-ref { font-variant-numeric: tabular-nums; }
+
+.admin-order-list { display: grid; gap: .7rem; margin-top: 1.2rem; }
+.admin-order-card {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.admin-order-card:hover { border-color: rgb(56 81 57 / .32); }
+.order-card-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.order-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 750;
+}
+.order-identity { flex: 1; min-width: 0; }
+.order-institution { margin: 0; color: var(--ink); font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.order-sub { margin: .15rem 0 0; color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.order-badges { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.exception-pill {
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  background: #fbeed6;
+  color: #71420d;
+  font-size: .76rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.exception-pill[data-tone="CHECK_OUT_OVERDUE"] { background: var(--error-soft); color: var(--error); }
+
+.order-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .7rem 1rem; margin: 0; }
+.order-facts dt { color: var(--muted); font-size: .76rem; }
+.order-facts dd { margin: .12rem 0 0; color: var(--ink); font-size: .9rem; overflow-wrap: anywhere; }
+
+.order-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding-top: .7rem;
+  border-top: 1px dashed var(--line);
+}
+.order-deadline, .order-created {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.order-deadline { color: #71420d; }
+.order-open {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 38px;
+  padding: .35rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.order-open:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+@media (max-width: 46rem) {
+  .order-card-head { align-items: flex-start; }
+  .order-badges { width: 100%; }
+  .admin-filters .form-field { flex-basis: 100%; }
+  .admin-filters .button { width: 100%; }
+  .order-open { margin-inline-start: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-skeleton { animation: platform-order-pulse 1.6s ease-in-out infinite; }
+  .order-skeleton:nth-child(2) { animation-delay: .1s; }
+  .order-skeleton:nth-child(3) { animation-delay: .2s; }
+  .order-skeleton:nth-child(4) { animation-delay: .3s; }
+}
+@keyframes platform-order-pulse { 50% { opacity: .62; } }
+@media (prefers-reduced-motion: reduce) {
+  .is-spinning { animation: none; }
+  .exception-tab, .order-open, .admin-order-card { transition: none; }
 }
 </style>

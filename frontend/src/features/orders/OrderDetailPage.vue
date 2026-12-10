@@ -20,6 +20,7 @@ import { cents } from '@/shared/lib/money'
 import { getOrder, orderAction } from './api'
 import { orderStatuses, timelineReasons } from './status'
 import { customerOrderTone, petInitial } from './customer-order-presentation'
+import { exceptions, orderExceptions } from './exceptions'
 import OrderActionDialog from './OrderActionDialog.vue'
 import OrderSnapshot from './OrderSnapshot.vue'
 import OrderStatusBadge from './OrderStatusBadge.vue'
@@ -52,6 +53,15 @@ const petSectionOpen = ref(true)
 const timelineOpen = ref(true)
 const now = ref(Date.now())
 const quoted = ref(window.history.state?.quotedAmount)
+
+const adminExceptions = computed(() => order.value ? orderExceptions(order.value, now.value) : [])
+const adminDeadline = computed(() => {
+  const value = order.value
+  if (!value) return ''
+  if (value.status === 'AWAITING_PAYMENT' && value.payDeadlineAt) return '付款截止 ' + formatTime(value.payDeadlineAt, value.timeZone)
+  if (value.status === 'PENDING_CONFIRMATION' && value.confirmationDeadlineAt) return '接单截止 ' + formatTime(value.confirmationDeadlineAt, value.timeZone)
+  return ''
+})
 
 const deadline = computed(() => order.value?.status === 'AWAITING_PAYMENT' ? order.value.payDeadlineAt : null)
 const remaining = computed(() => deadline.value ? Math.max(0, Math.ceil((Date.parse(deadline.value) - now.value) / 1000)) : 0)
@@ -454,6 +464,27 @@ async function submit() {
           {{ anchor.label }}
         </RouterLink>
       </nav>
+    </section>
+
+    <section v-if="role === 'admin'" class="admin-order-hero" data-page-enter="body" aria-label="平台订单概况">
+      <div class="admin-hero-main">
+        <span class="admin-hero-avatar" aria-hidden="true">{{ petInitial(order.petName) }}</span>
+        <div class="admin-hero-copy">
+          <div class="admin-hero-title">
+            <h2>{{ order.institutionName || '机构 #' + order.institutionId }}</h2>
+            <OrderStatusBadge :status="order.status" />
+          </div>
+          <p class="admin-hero-sub">{{ order.petName || '宠物' }} · {{ order.customerName || '客户 #' + order.customerAccountId }} · {{ order.serviceName }}</p>
+          <ul v-if="adminExceptions.length" class="admin-hero-flags plain-list">
+            <li v-for="key in adminExceptions" :key="key" class="exception-pill" :data-tone="key">{{ exceptions[key] }}</li>
+          </ul>
+        </div>
+      </div>
+      <div class="admin-hero-side">
+        <div class="admin-hero-amount"><span>订单金额</span><strong class="money-value"><MoneyAmount :value="order.totalAmount" /></strong></div>
+        <p class="admin-hero-dates">{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.nights }} 晚</p>
+        <p v-if="adminDeadline" class="admin-hero-deadline">{{ adminDeadline }}</p>
+      </div>
     </section>
 
     <div v-if="role === 'admin'" class="admin-order-stack" data-page-enter="body">
@@ -1074,11 +1105,73 @@ async function submit() {
   box-shadow: inset 0 0 0 1px rgb(217 207 193 / .82);
 }
 
+.admin-order-hero {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.4rem;
+  max-width: 68rem;
+  margin-top: 1.15rem;
+  padding: clamp(1.05rem, 2.2vw, 1.35rem);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px rgb(217 207 193 / .82);
+}
+.admin-hero-main { display: flex; flex: 1; align-items: center; gap: .9rem; min-width: min(100%, 20rem); }
+.admin-hero-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.1rem;
+  font-weight: 750;
+}
+.admin-hero-copy { min-width: 0; }
+.admin-hero-title { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.admin-hero-title h2 { margin: 0; font-size: 1.18rem; }
+.admin-hero-sub { margin: .2rem 0 0; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+.admin-hero-flags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 0; padding: 0; }
+.admin-hero-side { display: grid; align-content: center; justify-items: end; gap: .2rem; text-align: end; }
+.admin-hero-amount { display: inline-flex; align-items: baseline; gap: .45rem; }
+.admin-hero-amount span { color: var(--muted); font-size: .82rem; }
+.admin-hero-amount strong { color: var(--accent); font-size: 1.3rem; }
+.admin-hero-dates { margin: 0; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.admin-hero-deadline { margin: 0; color: #71420d; font-size: .82rem; font-weight: 650; }
+.exception-pill {
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  background: #fbeed6;
+  color: #71420d;
+  font-size: .76rem;
+  font-weight: 650;
+  white-space: nowrap;
+  list-style: none;
+}
+.exception-pill[data-tone="CHECK_OUT_OVERDUE"] { background: var(--error-soft); color: var(--error); }
+@media (max-width: 46rem) {
+  .admin-hero-side { justify-items: start; text-align: start; }
+}
+
 .admin-order-stack {
   display: grid;
   gap: 1.15rem;
   max-width: 68rem;
   margin-top: 1.15rem;
+}
+
+.admin-order-stack :deep(.work-section) {
+  max-width: none;
+  margin-top: 0;
+  padding: clamp(1.05rem, 2.2vw, 1.45rem);
+  border-top: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px rgb(217 207 193 / .82);
 }
 
 .institution-checkin-tip {
