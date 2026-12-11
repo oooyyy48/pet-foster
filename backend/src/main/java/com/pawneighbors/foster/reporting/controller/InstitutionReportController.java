@@ -10,7 +10,9 @@ import com.pawneighbors.foster.reporting.service.ReportCsv;
 import com.pawneighbors.foster.reporting.service.ReportingService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -66,8 +68,15 @@ public class InstitutionReportController {
     @GetMapping("/customers")
     public ApiResponse<PageResult<ReportResponses.Customer>> customers(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
-            @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize) {
-        return ApiResponse.success(reports.customers(actor, page, pageSize));
+            @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize,
+            @RequestParam(required = false) @Size(max = 80) String keyword,
+            @RequestParam(defaultValue = "ALL") @Pattern(regexp = "ALL|FOLLOW_UP|ACTIVE|RETURNING") String segment) {
+        return ApiResponse.success(reports.customers(actor, page, pageSize, keyword, segment));
+    }
+
+    @GetMapping("/customers/summary")
+    public ApiResponse<ReportResponses.CustomerSummary> customerSummary(@AuthenticationPrincipal CurrentActor actor) {
+        return ApiResponse.success(reports.customerSummary(actor));
     }
 
     @GetMapping("/customers/{id}")

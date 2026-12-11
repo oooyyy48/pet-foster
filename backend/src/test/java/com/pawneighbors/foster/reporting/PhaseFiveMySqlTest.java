@@ -240,8 +240,25 @@ class PhaseFiveMySqlTest {
         var customers = ok("GET", "/institution/customers", a.owner().token(), null, 200);
         assertThat(customers.path("total").asInt()).isEqualTo(1);
         assertThat(customers.path("items").get(0).path("id").asLong()).isEqualTo(customer.identity().id());
-        assertThat(ok("GET", "/institution/customers/" + customer.identity().id() + "/orders", a.owner().token(), null, 200)
-                .path("items").get(0).path("id").asLong()).isEqualTo(orderA);
+        var profile = customers.path("items").get(0);
+        assertThat(profile.path("orders").asInt()).isEqualTo(2);
+        assertThat(profile.path("completedOrders").asInt()).isEqualTo(1);
+        assertThat(profile.path("activeOrders").asInt()).isZero();
+        assertThat(profile.path("completedAmount").asString()).isEqualTo("60.00");
+        assertThat(profile.path("firstOrderAt").asString()).isEqualTo("2020-03-06T12:00:00Z");
+        assertThat(profile.path("pets").size()).isEqualTo(1);
+        var customerSummary = ok("GET", "/institution/customers/summary", a.owner().token(), null, 200);
+        assertThat(customerSummary.path("customers").asInt()).isEqualTo(1);
+        assertThat(customerSummary.path("returning").asInt()).isEqualTo(1);
+        assertThat(customerSummary.path("active").asInt()).isZero();
+        assertThat(ok("GET", "/institution/customers?segment=RETURNING&keyword=" + customer.identity().phone(),
+                a.owner().token(), null, 200).path("total").asInt()).isEqualTo(1);
+        assertThat(ok("GET", "/institution/customers?segment=ACTIVE", a.owner().token(), null, 200).path("total").asInt()).isZero();
+        assertThat(ok("GET", "/institution/customers?keyword=nobody-here", a.owner().token(), null, 200).path("total").asInt()).isZero();
+        ok("GET", "/institution/customers?segment=VIP", a.owner().token(), null, 400);
+        var history = ok("GET", "/institution/customers/" + customer.identity().id() + "/orders", a.owner().token(), null, 200);
+        assertThat(history.path("items").get(0).path("id").asLong()).isEqualTo(orderA);
+        assertThat(history.path("items").get(0).path("petName").isNull()).isFalse();
         ok("GET", "/institution/customers/" + other.identity().id(), a.owner().token(), null, 404);
         ok("GET", "/institution/customers/" + other.identity().id() + "/orders", a.owner().token(), null, 404);
     }

@@ -6,7 +6,7 @@ import { useSessionStore } from '@/features/auth/session.store'
 import { isInstitutionStaff } from '@/app/router/institution-access'
 import { ArrowRight, ClipboardList, Clock3, RefreshCw, ShieldAlert } from 'lucide-vue-next'
 import { useRead } from '@/shared/composables/request'
-import { dateInZone, formatTime, pageNumber } from '@/shared/lib/fields'
+import { formatTime, pageNumber } from '@/shared/lib/fields'
 import PageLinks from '@/shared/ui/PageLinks.vue'
 import ReadState from '@/shared/ui/ReadState.vue'
 import StatusBlock from '@/shared/ui/StatusBlock.vue'
@@ -16,6 +16,7 @@ import OrderStatusBadge from './OrderStatusBadge.vue'
 import { groupCustomerOrders } from './customer-order-presentation'
 import { operationalPaymentStatus, orderStatuses } from './status'
 import { exceptions, orderExceptions } from './exceptions'
+import { institutionTask } from './institution-tasks'
 
 const route = useRoute()
 const router = useRouter()
@@ -99,14 +100,7 @@ const clean = (query) => Object.fromEntries(Object.entries(query).filter(([, val
 const toPage = (page) => ({ query: { ...clean(filters.value), page } })
 const filtered = computed(() => !!(filters.value.status || filters.value.keyword || filters.value.from || filters.value.to
   || (filters.value.group && filters.value.group !== 'all')))
-function taskFor(order) {
-  if (order.status === 'PENDING_CONFIRMATION') return ['处理接单', '#order-actions']
-  if (order.status === 'CONFIRMED' && order.checkIn === dateInZone(order.timeZone)) return ['登记入住', '#order-actions']
-  if (order.status === 'CHECKED_IN') return order.checkOut <= dateInZone(order.timeZone)
-    ? ['登记离店', '#order-actions'] : ['填写日报', '#health-records']
-  if (order.status === 'REFUND_PENDING' && order.checkedInAt && !order.checkedOutAt) return ['填写日报', '#health-records']
-  return ['查看详情', '']
-}
+const taskFor = institutionTask
 function orderLocation(order) {
   return { name: 'institution-order', params: { id: order.id }, query: route.query, hash: taskFor(order)[1] }
 }

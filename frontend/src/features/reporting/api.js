@@ -11,3 +11,4 @@ export const getReportEvents = (params, signal) => http.get('/admin/dashboard/re
 export const exportPlatformReport = (params, signal) => downloadHttp.get('/admin/dashboard/report/export', { params, signal })
 export const exportOrders = (params, signal) => downloadHttp.get(institutionReport + '/export', { params, signal })
 export const customers = (path, params, signal) => http.get('/institution/customers' + path, { params, signal })
+export const customerSummary = signal => http.get('/institution/customers/summary', { signal })

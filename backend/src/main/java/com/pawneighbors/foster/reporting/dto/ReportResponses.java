@@ -76,6 +76,11 @@ public final class ReportResponses {
                                          FulfillmentQueue queue, PageResult<FulfillmentItem> orders) {
     }
 
-    public record Customer(String id, String nickname, String phone, long orders, Instant lastOrderAt) {
+    public record Customer(String id, String nickname, String phone, long orders, Instant lastOrderAt,
+                           Instant firstOrderAt, long activeOrders, long pendingOrders, long inCareOrders,
+                           long completedOrders, String completedAmount, List<String> pets) {
+    }
+
+    public record CustomerSummary(long customers, long followUp, long active, long returning, long inCare) {
     }
 }

@@ -173,7 +173,7 @@ Flyway V5 增加费率、结算和机构账务表。此前完结的订单保留�
 | `GET /admin/complaints?unresolved=true` | 管理员未结投诉列表及分页总数，包含 `OPEN` 和 `IN_PROGRESS`，不可与单项 `status` 同时指定 |
 | `GET /institution/dashboard` | 今日入住、离店、待确认、待支付计数，最多 20 条待办订单，附所选期间汇总 |
 | `GET /institution/dashboard/fulfillment` | 已审核机构的今日履约。`queue` 为 `CHECK_IN`（默认）、`DAILY_RECORD` 或 `CHECK_OUT`，`page` 从 1 开始，每页 10 条。响应包含机构当地日期、时区、生成时间、全部待办计数和所选队列分页。 |
-| `GET /institution/customers`、`GET /institution/customers/{id}`、`GET /institution/customers/{id}/orders` | 查询本机构的客户及其本机构订单历史 |
+| `GET /institution/customers`、`GET /institution/customers/summary`、`GET /institution/customers/{id}`、`GET /institution/customers/{id}/orders` | 查询本机构的客户及其本机构订单历史。列表支持 `keyword`（昵称、手机号或宠物名）与 `segment`（`ALL`、`FOLLOW_UP`、`ACTIVE`、`RETURNING`）；客户项附带进行中、待确认、在店、已完成笔数，已完成消费和寄养过的宠物；`summary` 返回各分组人数与在店宠物数 |
 | `GET /institution/reports/orders`、`GET /institution/reports/orders/export` | 读取每日订单、支付、退款和净额，或以相同筛选导出 UTF-8 CSV |
 
 「待入住」仅含机构当地当天计划入住的已付款订单；逾期未入住走既有异常处置流程。「待填日报」仅含已实际入住、未实际离店且允许填报、当天尚未填报的订单（包含已入住但正在审核退款的订单）。「待离店」包含今天到期或更早到期、仍处于已入住状态的订单，按计划离店日从早到晚排列。该接口不改变状态，按当前登录机构限制范围；入住、日报和离店仍走原有写入接口。

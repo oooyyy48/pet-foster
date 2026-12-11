@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pawneighbors.foster.account.model.AccountRole;
 import com.pawneighbors.foster.admin.service.SiteOwnerService;
 import com.pawneighbors.foster.booking.dto.OrderResponses;
+import com.pawneighbors.foster.booking.entity.FosterOrder;
 import com.pawneighbors.foster.booking.mapper.OrderMapper;
 import com.pawneighbors.foster.booking.mapper.AdminOrderQueryMapper;
 import com.pawneighbors.foster.booking.model.OrderException;
@@ -27,8 +28,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,22 +185,47 @@ public class ReportingService {
         return report(institution.id(), ReportPeriod.resolve(from, to, ZoneId.of(institution.timeZone()), now), now);
     }
 
-    public PageResult<ReportResponses.Customer> customers(CurrentActor actor, long page, long size) {
-        var result = customers.list(new Page<>(page, size), institutions.getOwned(actor).id());
-        return new PageResult<>(result.getRecords().stream().map(InstitutionCustomerMapper.Row::response).toList(),
+    public PageResult<ReportResponses.Customer> customers(CurrentActor actor, long page, long size, String keyword,
+                                                          String segment) {
+        long institution = institutions.getOwned(actor).id();
+        String term = keyword == null || keyword.isBlank() ? null : keyword.strip();
+        var result = customers.list(new Page<>(page, size), institution, term, segment);
+        var pets = petsByCustomer(institution, result.getRecords().stream().map(InstitutionCustomerMapper.Row::id).toList());
+        return new PageResult<>(result.getRecords().stream()
+                .map(row -> row.response(pets.getOrDefault(row.id(), List.of()))).toList(),
                 result.getTotal(), page, size);
     }
 
+    public ReportResponses.CustomerSummary customerSummary(CurrentActor actor) {
+        return customers.summary(institutions.getOwned(actor).id());
+    }
+
     public ReportResponses.Customer customer(CurrentActor actor, long id) {
-        return requireCustomer(institutions.getOwned(actor).id(), id).response();
+        long institution = institutions.getOwned(actor).id();
+        return requireCustomer(institution, id).response(petsByCustomer(institution, List.of(id)).getOrDefault(id, List.of()));
     }
 
     public PageResult<OrderResponses.Summary> customerOrders(CurrentActor actor, long id, long page, long size) {
         long institution = institutions.getOwned(actor).id();
         requireCustomer(institution, id);
         var result = orders.listInstitutionCustomer(new Page<>(page, size), institution, id);
-        return new PageResult<>(result.getRecords().stream().map(OrderResponses.Summary::from).toList(),
-                result.getTotal(), page, size);
+        var records = result.getRecords();
+        var names = records.isEmpty() ? Map.<Long, OrderMapper.OrderNames>of()
+                : orders.names(records.stream().map(FosterOrder::id).toList()).stream()
+                        .collect(Collectors.toMap(OrderMapper.OrderNames::orderId, Function.identity()));
+        return new PageResult<>(records.stream().map(order -> {
+            var name = names.get(order.id());
+            return name == null ? OrderResponses.Summary.from(order)
+                    : OrderResponses.Summary.from(order, name.petName(), name.institutionName(), name.customerName(),
+                            name.confirmationDeadlineAt(), name.previousOrderId(), null);
+        }).toList(), result.getTotal(), page, size);
+    }
+
+    private Map<Long, List<String>> petsByCustomer(long institution, List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return customers.pets(institution, ids).stream().collect(Collectors.groupingBy(
+                InstitutionCustomerMapper.PetRow::customerId, LinkedHashMap::new,
+                Collectors.mapping(InstitutionCustomerMapper.PetRow::petName, Collectors.toList())));
     }
 
     private InstitutionCustomerMapper.Row requireCustomer(long institution, long id) {

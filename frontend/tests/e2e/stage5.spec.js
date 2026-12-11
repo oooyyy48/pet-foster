@@ -106,7 +106,7 @@ test('operational reports, account state, version conflicts and overdue order ac
     await ownerPage.getByRole('button', { name: '寄养运营', exact: true }).click()
     await ownerPage.getByRole('link', { name: '机构客户' }).click()
     await ownerPage.getByRole('link', { name: customer.phone }).click()
-    await expect(ownerPage.getByRole('heading', { name: '客户历史订单' })).toBeVisible()
+    await expect(ownerPage.getByRole('heading', { name: '历史订单' })).toBeVisible()
     await expect(ownerPage.locator('.records > li')).toHaveCount(5)
     await call(request, 'GET', '/institution/customers/' + different.id, ownerToken, undefined, 404)
 
