@@ -55,7 +55,7 @@ public interface InstitutionCustomerMapper {
             SELECT COUNT(*) AS customers,
                    COUNT(CASE WHEN c.pending_orders > 0 THEN 1 END) AS follow_up,
                    COUNT(CASE WHEN c.active_orders > 0 THEN 1 END) AS active,
-                   COUNT(CASE WHEN c.order_count > 1 THEN 1 END) AS returning_customers,
+                   COUNT(CASE WHEN c.order_count > 1 THEN 1 END) AS returning,
                    CAST(COALESCE(SUM(c.in_care_orders), 0) AS SIGNED) AS in_care
             FROM (SELECT COUNT(*) AS order_count,
                          COUNT(CASE WHEN o.status IN (""" + ACTIVE + """

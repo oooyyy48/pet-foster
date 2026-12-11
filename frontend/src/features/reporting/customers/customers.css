@@ -19,6 +19,29 @@
 .cx-head h1 { font-size: clamp(1.6rem, 1.13rem + 1.2vw, 2.2rem); }
 .cx-head p { margin: .4rem 0 0; color: var(--muted); max-inline-size: 40rem; }
 .cx-refresh { display: inline-flex; align-items: center; gap: .4rem; flex: none; }
+.cx-summary-error {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  padding: .5rem .7rem;
+  border-radius: 8px;
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: .8rem;
+}
+.cx-summary-error button {
+  margin-inline-start: auto;
+  padding: .1rem .25rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
 .cx-spin { animation: cx-spin .9s linear infinite; }
 @keyframes cx-spin { to { rotate: 360deg; } }
 

@@ -110,6 +110,12 @@ const empty = computed(() => {
       </button>
     </header>
 
+    <p v-if="summary.error.value" class="cx-summary-error" role="alert">
+      <ShieldAlert :size="15" aria-hidden="true" />
+      <span>客户概览暂时无法读取，分组数字可能不是最新。</span>
+      <button type="button" @click="summary.reload()">重试</button>
+    </p>
+
     <nav class="cx-tiles" aria-label="客户分组" data-page-enter="shell">
       <RouterLink v-for="tile in tiles" :key="tile.key" :to="segmentTo(tile.key)" class="cx-tile"
         :data-tone="tile.tone" :class="{ 'is-active': filters.segment === tile.key, 'has-work': tile.key === 'FOLLOW_UP' && tile.count > 0 }"
