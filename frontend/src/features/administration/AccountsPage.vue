@@ -241,9 +241,11 @@ async function submitAdmin() {
     </header>
 
     <section class="accounts-toolbar" data-page-enter="shell" aria-label="账号筛选">
-      <div class="status-tabs" role="group" aria-label="账号状态">
+      <div class="status-tabs" role="group" aria-label="账号状态"
+        :style="{ '--status-index': statusTabs.findIndex(tab => tab.value === filters.status) }">
+        <span class="status-tab-indicator" aria-hidden="true"></span>
         <button v-for="tab in statusTabs" :key="tab.value || 'all'" type="button" class="status-tab"
-          :class="{ 'is-active': filters.status === tab.value }" :aria-pressed="filters.status === tab.value"
+          :data-status="tab.value" :aria-pressed="filters.status === tab.value"
           @click="setStatus(tab.value)">{{ tab.label }}</button>
       </div>
       <form class="accounts-search" @submit.prevent="search">
@@ -497,8 +499,31 @@ async function submitAdmin() {
   border-radius: 14px;
   background: var(--surface);
 }
-.status-tabs { display: inline-flex; gap: .15rem; padding: .2rem; border-radius: 999px; background: var(--tint); }
+.status-tabs {
+  --status-tab-gap: .15rem;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--status-tab-gap);
+  padding: .2rem;
+  border-radius: 999px;
+  background: var(--tint);
+}
+.status-tab-indicator {
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(41 44 35 / .16);
+  pointer-events: none;
+  transform: translateX(calc(var(--status-index) * (100% + var(--status-tab-gap))));
+  transition: transform .24s cubic-bezier(.22, .75, .24, 1);
+}
 .status-tab {
+  position: relative;
   min-height: 36px;
   padding: .25rem .85rem;
   border: 0;
@@ -508,10 +533,13 @@ async function submitAdmin() {
   font-size: .86rem;
   font-weight: 650;
   cursor: pointer;
-  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+  transition: color .18s ease;
 }
-.status-tab:hover { color: var(--ink); }
-.status-tab.is-active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(41 44 35 / .16); }
+.status-tab:hover, .status-tab[aria-pressed="true"] { color: var(--ink); }
+.status-tab[data-status="DISABLED"] { color: var(--error); }
+@media (forced-colors: active) {
+  .status-tab-indicator { border: 1px solid Highlight; }
+}
 .accounts-search { display: flex; align-items: center; flex: 1; flex-wrap: nowrap; justify-content: flex-end; gap: .5rem; min-width: 0; }
 .search-field { position: relative; display: flex; align-items: center; flex: 1 1 12rem; max-width: 20rem; min-width: 0; }
 .search-field input { min-height: 42px; padding-inline: 2.2rem 2rem; border-radius: 10px; }
@@ -701,7 +729,7 @@ async function submitAdmin() {
   white-space: nowrap;
   transition: background-color .2s ease, color .2s ease;
 }
-.status-pill[data-status="DISABLED"] { background: var(--tint); color: #7a6a55; }
+.status-pill[data-status="DISABLED"] { background: var(--error-soft); color: var(--error); }
 .account-login {
   display: inline-flex;
   align-items: center;
@@ -826,7 +854,7 @@ async function submitAdmin() {
   .accounts-state > .button { margin-inline-start: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .account-card, .account-detail, .detail-toggle svg, .status-tab { transition: none; }
+  .account-card, .account-detail, .detail-toggle svg, .status-tab, .status-tab-indicator { transition: none; }
   .flash-enter-active, .flash-leave-active, .panel-enter-active, .panel-leave-active,
   .account-row-enter-active, .account-row-leave-active { transition: none; }
   .is-spinning { animation: none; }

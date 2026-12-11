@@ -101,6 +101,50 @@ test('lists accounts with filters, count and expandable detail', async ({ page }
   await page.screenshot({ path: testInfo.outputPath('accounts-expanded.png'), fullPage: true })
 })
 
+test('slides the status indicator between filters and highlights disabled accounts in red', async ({ page }, testInfo) => {
+  await mockAccounts(page)
+  await page.goto('/admin/accounts')
+  const filters = page.getByRole('group', { name: '账号状态' })
+  const indicator = filters.locator('.status-tab-indicator')
+  const all = filters.getByRole('button', { name: '全部账号' })
+  const active = filters.getByRole('button', { name: '已启用' })
+  const disabled = filters.getByRole('button', { name: '已停用' })
+  const matchIndicator = async (button) => {
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(async () => {
+      const [pill, tab] = await Promise.all([indicator.boundingBox(), button.boundingBox()])
+      return Math.max(Math.abs(pill.x - tab.x), Math.abs(pill.width - tab.width))
+    }).toBeLessThan(1)
+  }
+
+  await matchIndicator(all)
+  await indicator.evaluate((element) => {
+    element.addEventListener('transitionrun', (event) => {
+      if (event.propertyName === 'transform') element.dataset.slid = 'true'
+    }, { once: true })
+  })
+  await active.focus()
+  await active.press('Enter')
+  await expect(page).toHaveURL(/status=ACTIVE/)
+  await expect(indicator).toHaveAttribute('data-slid', 'true')
+  await matchIndicator(active)
+
+  await disabled.click()
+  await matchIndicator(disabled)
+  const disabledPill = page.locator('.status-pill[data-status="DISABLED"]')
+  await expect(disabled).toHaveCSS('color', 'rgb(145, 47, 38)')
+  await expect(disabledPill).toHaveCSS('color', 'rgb(145, 47, 38)')
+  await expect(disabledPill).toHaveCSS('background-color', 'rgb(252, 238, 233)')
+  await page.screenshot({ path: testInfo.outputPath('accounts-disabled-filter.png') })
+
+  await page.goBack()
+  await matchIndicator(active)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(indicator).toHaveCSS('transition-duration', '0s')
+  await all.click()
+  await matchIndicator(all)
+})
+
 test('confirms a status change in a dialog with a reason and reports success', async ({ page }, testInfo) => {
   const state = await mockAccounts(page)
   await page.goto('/admin/accounts?keyword=13900000001')
