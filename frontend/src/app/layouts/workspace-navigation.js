@@ -4,6 +4,7 @@ import {
   MessagesSquare, Package, ReceiptText, RotateCcw, Settings, ShieldCheck, SlidersHorizontal,
   Star, Users, Wallet,
 } from 'lucide-vue-next'
+import { canUseInstitutionRoute, isInstitutionStaff, staffAccountRoute } from '@/app/router/institution-access'
 
 const link = (name, label, icon, detailRoutes = []) => ({ id: name, to: { name }, label, icon, detailRoutes })
 const group = (id, label, icon, children) => ({ id, label, icon, children })
@@ -60,12 +61,22 @@ const institutionMenu = [
   ]),
   group('institution-management', '机构管理', Building2, [
     link('institution-profile', '机构资料', Building2),
+    link('institution-staff', '员工管理', Users),
     auditHistory,
   ]),
 ]
 
-export function institutionNavigation(profile, routeName) {
-  if (profile?.status === 'APPROVED') return institutionMenu
+export function institutionNavigation(profile, routeName, account) {
+  if (isInstitutionStaff(account)) {
+    const items = [institutionMenu[0], institutionMenu[1].children[0], link(staffAccountRoute, '账号安全', ShieldCheck)]
+    return items.filter(item => canUseInstitutionRoute(account, item.id))
+  }
+  if (profile?.status === 'APPROVED') {
+    if (!account) return institutionMenu
+    return institutionMenu.map(item => item.children
+      ? { ...item, children: item.children.filter(child => canUseInstitutionRoute(account, child.id)) }
+      : item).filter(item => item.children ? item.children.length : canUseInstitutionRoute(account, item.id))
+  }
   return profile || routeName === auditHistory.id ? [onboarding, auditHistory] : [onboarding]
 }
 

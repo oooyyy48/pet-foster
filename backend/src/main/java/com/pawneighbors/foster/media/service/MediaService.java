@@ -6,6 +6,7 @@ import com.pawneighbors.foster.admin.service.PlatformSettingService;
 import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.common.mapper.GeneratedIdMapper;
+import com.pawneighbors.foster.institution.service.InstitutionAccess;
 import com.pawneighbors.foster.media.dto.response.MediaResponse;
 import com.pawneighbors.foster.media.entity.MediaFile;
 import com.pawneighbors.foster.media.mapper.MediaFileMapper;
@@ -36,19 +37,25 @@ public class MediaService {
     private final GeneratedIdMapper ids;
     private final PlatformSettingService settings;
     private final TransactionTemplate transactions;
+    private final InstitutionAccess institutions;
     private final Path root;
 
     public MediaService(MediaFileMapper files, GeneratedIdMapper ids, PlatformSettingService settings,
-                        TransactionTemplate transactions, @Value("${foster.upload-root}") String root) {
+                        TransactionTemplate transactions, InstitutionAccess institutions,
+                        @Value("${foster.upload-root}") String root) {
         this.files = files;
         this.ids = ids;
         this.settings = settings;
         this.transactions = transactions;
+        this.institutions = institutions;
         this.root = Path.of(root).toAbsolutePath().normalize();
     }
 
     public MediaResponse upload(CurrentActor actor, MediaPurpose purpose, MultipartFile upload) throws IOException {
         actor.requireRole(purpose.uploaderRole());
+        if (actor.isStaff() && purpose != MediaPurpose.HEALTH_RECORD) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
         if (upload.isEmpty()) {
             throw new BusinessException(ErrorCode.FILE_SIZE_INVALID);
         }
@@ -68,6 +75,7 @@ public class MediaService {
         try {
             upload.transferTo(stored);
             long id = transactions.execute(status -> {
+                if (actor.isStaff()) institutions.lockMemberForWork(actor);
                 files.insert(relative, format.mime, upload.getSize(), purpose, actor.id());
                 return ids.lastInsertId();
             });
@@ -92,13 +100,25 @@ public class MediaService {
 
     public MediaFile privateFile(CurrentActor actor, long id) {
         var file = files.find(id);
-        if (file != null && (file.uploadedBy() == actor.id()
+        if (file == null) throw new BusinessException(ErrorCode.NOT_FOUND);
+        if (actor.isStaff()) {
+            long institution = institutions.memberInstitution(actor).id();
+            if ((MediaPurpose.HEALTH_RECORD.name().equals(file.purpose())
+                    && (file.uploadedBy() == actor.id() || files.belongsToInstitutionHealthRecord(id, institution, actor.id())))
+                    || (MediaPurpose.PET_PHOTO.name().equals(file.purpose()) && files.belongsToInstitutionPet(id, institution))) {
+                return file;
+            }
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        if (file.uploadedBy() == actor.id()
                 || (actor.role() == AccountRole.ADMIN && MediaPurpose.INSTITUTION_DOCUMENT.name().equals(file.purpose())
                 && files.isSubmittedDocument(file.id(), file.uploadedBy()))
                 || (actor.role() == AccountRole.CUSTOMER && MediaPurpose.HEALTH_RECORD.name().equals(file.purpose())
                 && files.belongsToCustomerHealthRecord(file.id(), actor.id()))
+                || (actor.role() == AccountRole.INSTITUTION && MediaPurpose.HEALTH_RECORD.name().equals(file.purpose())
+                && files.belongsToInstitutionHealthRecord(id, null, actor.id()))
                 || (actor.role() != AccountRole.CUSTOMER && MediaPurpose.PET_PHOTO.name().equals(file.purpose())
-                && files.belongsToVisibleOrder(file.id(), actor.id(), actor.role() == AccountRole.ADMIN)))) {
+                && files.belongsToVisibleOrder(file.id(), actor.id(), actor.role() == AccountRole.ADMIN))) {
             return file;
         }
         throw new BusinessException(ErrorCode.NOT_FOUND);

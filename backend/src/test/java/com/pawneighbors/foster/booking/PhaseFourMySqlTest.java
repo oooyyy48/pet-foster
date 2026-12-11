@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.pawneighbors.foster.media.job.MediaCleanupJob;
 import com.pawneighbors.foster.notification.job.NotificationDeliveryJob;
 import java.io.IOException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -70,6 +72,174 @@ class PhaseFourMySqlTest {
     @Autowired MediaCleanupJob cleanup;
     @Autowired TestClock clock;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    @Test
+    void staffMayFulfillOnlyTheirStoresOrdersWithoutSeeingMoneyAndSessionsAreRevocable() throws Exception {
+        var owner = approvedOwner();
+        var other = approvedOwner();
+        var staff = createEmployee(owner);
+        var coworker = createEmployee(owner);
+        var outsider = createEmployee(other);
+        var stay = paidStay(owner, staff.token());
+        var foreignStay = paidStay(other, outsider.token());
+        var path = "/institution/orders/" + stay.order();
+        var conversation = "/order-conversations/" + stay.order() + "/messages";
+        var ownerToken = owner.token();
+        var staffToken = staff.token();
+        var staffPath = "/institution/staff/" + staff.id();
+        var statusPath = staffPath + "/status";
+        var adminToken = login(ADMIN);
+
+        assertThat(ok("GET", "/institution/staff", ownerToken, null, 200).path("total").asLong()).isEqualTo(2);
+        ok("GET", "/institution/dashboard/fulfillment", staffToken, null, 200);
+        for (String endpoint : List.of("/institution/staff", "/institution/wallet", "/institution/profile",
+                "/institution/customers", "/institution/reports/orders/export", "/me/recovery-code", "/notifications")) {
+            ok("GET", endpoint, staffToken, null, 403);
+        }
+        ok("PATCH", statusPath, other.token(), Map.of("disabled", true), 404);
+        ok("GET", "/institution/orders/" + foreignStay.order(), staffToken, null, 404);
+        ok("GET", "/order-conversations/" + foreignStay.order() + "/messages", staffToken, null, 404);
+        ok("POST", "/institution/orders/" + foreignStay.order() + "/check-in", staffToken, null, 404);
+        var list = ok("GET", "/institution/orders", staffToken, null, 200).path("items");
+        assertThat(list.size()).isEqualTo(1);
+        assertThat(list.get(0).path("id").asLong()).isEqualTo(stay.order());
+        assertNoMoney(list.get(0));
+        var detail = ok("GET", path, staffToken, null, 200);
+        assertNoMoney(detail.path("order"));
+        assertThat(detail.has("cancellationRule")).isFalse();
+        assertThat(detail.path("timeline").get(1).has("reason")).isFalse();
+        assertThat(ok("GET", path, ownerToken, null, 200).path("order").has("totalAmount")).isTrue();
+        var petPhoto = detail.path("pet").path("photoFileId").asString();
+        assertThat(petPhoto).isNotBlank();
+        assertThat(send("GET", "/media/" + petPhoto, staffToken, null).statusCode()).isEqualTo(200);
+        assertThat(send("GET", "/media/" + petPhoto, outsider.token(), null).statusCode()).isEqualTo(404);
+        var secondPet = ok("POST", "/pets", stay.customer().token(), Map.of("name", "圆圆", "species", "CAT"), 201);
+        var secondOrder = ok("POST", "/orders", stay.customer().token(),
+                Map.of("serviceId", detail.path("order").path("serviceId").asLong(), "petId", secondPet.path("id").asLong(),
+                        "requestId", UUID.randomUUID().toString(), "checkIn", stay.start().toString(),
+                        "checkOut", stay.start().plusDays(1).toString()), 201);
+        var rejected = ok("POST", "/institution/orders/" + secondOrder.path("id").asString() + "/reject", staffToken,
+                Map.of("reason", "照护需求不匹配"), 200);
+        assertThat(rejected.path("status").asString()).isEqualTo("REJECTED");
+        assertNoMoney(rejected);
+        assertNoMoney(ok("POST", path + "/check-in", staffToken, null, 200));
+        var employeeFile = upload(staff, "staff.png", "image/png", Base64.getDecoder().decode(PNG));
+        var health = Map.of("recordDate", stay.start().toString(), "appetiteStatus", "NORMAL", "energyStatus", "NORMAL",
+                "stoolStatus", "NORMAL", "abnormal", false, "fileIds", List.of(employeeFile));
+        ok("GET", "/media/" + employeeFile, coworker.token(), null, 404);
+        ok("POST", path + "/health-records", coworker.token(), health, 404);
+        ok("POST", path + "/health-records", staffToken, health, 201);
+        assertThat(send("GET", "/media/" + employeeFile, coworker.token(), null).statusCode()).isEqualTo(200);
+        assertThat(send("GET", "/media/" + employeeFile, ownerToken, null).statusCode()).isEqualTo(200);
+        assertThat(send("GET", "/media/" + employeeFile, outsider.token(), null).statusCode()).isEqualTo(404);
+        assertThat(count("SELECT COUNT(*) FROM health_record WHERE order_id=? AND submitted_by=?", stay.order(), staff.id())).isEqualTo(1);
+
+        var message = ok("POST", conversation, staffToken, Map.of("content", "到店确认", "requestId", UUID.randomUUID().toString()), 200);
+        assertThat(message.path("own").asBoolean()).isTrue();
+        assertThat(ok("GET", conversation, coworker.token(), null, 200).get(0).path("own").asBoolean()).isTrue();
+        assertThat(count("SELECT COUNT(*) FROM order_message WHERE order_id=? AND sender_id=?", stay.order(), staff.id())).isEqualTo(1);
+
+        var eventResponse = http.send(request(conversation + "/events", staffToken)
+                .header("Accept", "text/event-stream").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+        assertThat(eventResponse.statusCode()).isEqualTo(200);
+        try (var reader = new BufferedReader(new InputStreamReader(eventResponse.body(), StandardCharsets.UTF_8))) {
+            assertThat(readEvent(reader)).contains("event:ready");
+            ok("PATCH", statusPath, ownerToken, Map.of("disabled", true), 200);
+            ok("POST", conversation, stay.customer().token(), Map.of("content", "收到", "requestId", UUID.randomUUID().toString()), 200);
+            assertThat(CompletableFuture.supplyAsync(() -> readEvent(reader)).orTimeout(5, java.util.concurrent.TimeUnit.SECONDS).join()).isEmpty();
+        }
+        ok("GET", "/me", staffToken, null, 401);
+        ok("PATCH", statusPath, ownerToken, Map.of("disabled", false), 200);
+        ok("GET", "/me", staffToken, null, 401);
+        var activeToken = login(staff.phone(), PASSWORD, 200).path("accessToken").asString();
+        ok("PATCH", "/admin/accounts/" + staff.id() + "/status", adminToken,
+                Map.of("status", "DISABLED", "reason", "测试平台封禁"), 200);
+        assertThat(ok("PATCH", statusPath, ownerToken, Map.of("disabled", false), 200).path("platformDisabled").asBoolean()).isTrue();
+        login(staff.phone(), PASSWORD, 401);
+        ok("PATCH", "/admin/accounts/" + staff.id() + "/status", adminToken, Map.of("status", "ACTIVE", "reason", "解除测试封禁"), 200);
+        ok("GET", "/me", activeToken, null, 401);
+
+        var reset = ok("POST", staffPath + "/password-reset", ownerToken, null, 200);
+        String temp = reset.path("temporaryPassword").asString();
+        login(staff.phone(), PASSWORD, 401);
+        var resetToken = completeEmployeePassword(staff.phone(), temp);
+        var initialTime = clock.instant();
+        try {
+            clock.set(initialTime.plus(Duration.ofDays(3)));
+            var checkoutToken = login(staff.phone(), PASSWORD, 200).path("accessToken").asString();
+            assertNoMoney(ok("POST", path + "/check-out", checkoutToken, null, 200));
+            assertNoMoney(ok("POST", path + "/check-out", checkoutToken, null, 200));
+            assertThat(count("SELECT COUNT(*) FROM order_settlement WHERE order_id=?", stay.order())).isEqualTo(1);
+            assertThat(count("SELECT COUNT(*) FROM order_status_history WHERE order_id=? AND actor_account_id=?",
+                    stay.order(), staff.id())).isEqualTo(3);
+        } finally {
+            clock.set(initialTime);
+        }
+        ok("PATCH", "/admin/accounts/" + owner.id() + "/status", adminToken, Map.of("status", "DISABLED", "reason", "测试门店停用"), 200);
+        ok("GET", "/me", resetToken, null, 401);
+        ok("PATCH", "/admin/accounts/" + owner.id() + "/status", adminToken, Map.of("status", "ACTIVE", "reason", "恢复测试门店"), 200);
+        ok("GET", "/me", resetToken, null, 401);
+        assertThat(count("SELECT COUNT(*) FROM institution_staff_audit WHERE staff_account_id=?", staff.id())).isEqualTo(4);
+    }
+
+    private static String readEvent(BufferedReader reader) {
+        try {
+            var event = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null && !line.isBlank();) {
+                event.append(line).append('\n');
+            }
+            return event.toString();
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static void assertNoMoney(JsonNode order) {
+        assertThat(order.has("totalAmount")).isFalse();
+        assertThat(order.has("nightlyPrice")).isFalse();
+        assertThat(order.has("refundAmount")).isFalse();
+    }
+
+    private Identity createEmployee(Identity owner) {
+        String phone = phone();
+        var result = ok("POST", "/institution/staff", owner.token(), Map.of("phone", phone, "nickname", "值班店员"), 201);
+        return new Identity(result.path("staff").path("id").asLong(),
+                completeEmployeePassword(phone, result.path("temporaryPassword").asString()), phone);
+    }
+
+    private String completeEmployeePassword(String phone, String temporaryPassword) {
+        var restricted = login(phone, temporaryPassword, 200);
+        String restrictedToken = restricted.path("accessToken").asString();
+        var account = restricted.path("account");
+        assertThat(account.path("institutionRole").asString()).isEqualTo("STAFF");
+        assertThat(account.path("mustChangePassword").asBoolean()).isTrue();
+        assertThat(ok("GET", "/me", restrictedToken, null, 200).path("mustChangePassword").asBoolean()).isTrue();
+        ok("GET", "/institution/orders", restrictedToken, null, 403);
+        ok("POST", "/me/password", restrictedToken,
+                Map.of("currentPassword", temporaryPassword, "newPassword", PASSWORD, "confirmPassword", PASSWORD), 200);
+        ok("GET", "/me", restrictedToken, null, 401);
+        login(phone, temporaryPassword, 401);
+        var active = login(phone, PASSWORD, 200);
+        assertThat(active.path("account").path("mustChangePassword").asBoolean()).isFalse();
+        return active.path("accessToken").asString();
+    }
+
+    @Test
+    void temporaryPasswordExpiresAfterOneDay() {
+        var owner = approvedOwner();
+        String phone = phone();
+        var created = ok("POST", "/institution/staff", owner.token(), Map.of("phone", phone, "nickname", "新店员"), 201);
+        String temporary = created.path("temporaryPassword").asString();
+        var now = clock.instant();
+        assertThat(Instant.parse(created.path("staff").path("temporaryPasswordExpiresAt").asString()))
+                .isEqualTo(now.plus(Duration.ofDays(1)));
+        try {
+            clock.set(now.plus(Duration.ofDays(1)));
+            login(phone, temporary, 401);
+        } finally {
+            clock.set(now);
+        }
+    }
 
     @Test
     void completesStayAndKeepsPrivateMediaWhileReviewsAndComplaintsRemainIndependent() throws Exception {
@@ -331,7 +501,7 @@ class PhaseFourMySqlTest {
                 """, String.class, stay.order());
     }
 
-    private Stay paidStay() throws Exception {
+    private Identity approvedOwner() {
         var owner = identity("INSTITUTION");
         db.update("""
                 INSERT INTO institution (owner_account_id,name,description,city_code,address,longitude,latitude,
@@ -339,28 +509,44 @@ class PhaseFourMySqlTest {
                 VALUES (?, '测试机构', '集成测试', '310100', '测试地址', 121, 31, 'Asia/Shanghai', '测试',
                     '19900009002', JSON_OBJECT(), 'APPROVED')
                 """, owner.id());
+        return owner;
+    }
+
+    private Stay paidStay() throws Exception {
+        var owner = approvedOwner();
+        return paidStay(owner, owner.token());
+    }
+
+    private Stay paidStay(Identity owner, String acceptToken) throws Exception {
         long institution = db.queryForObject("SELECT id FROM institution WHERE owner_account_id=?", Long.class, owner.id());
         long service = ok("POST", "/institution/services", owner.token(), Map.of("name", "照护", "petSpecies", "CAT",
                 "nightlyPrice", 60, "defaultCapacity", 2, "description", "测试套餐"), 201).path("id").asLong();
-        ok("PATCH", "/institution/services/" + service + "/status", owner.token(), Map.of("status", "ACTIVE"), 200);
         var start = LocalDate.now(clock.withZone(ZONE));
         var end = start.plusDays(3);
         ok("PUT", "/institution/services/" + service + "/capacity-days", owner.token(),
                 Map.of("checkIn", start.toString(), "checkOut", end.toString()), 200);
+        ok("PATCH", "/institution/services/" + service + "/status", owner.token(), Map.of("status", "ACTIVE"), 200);
         var customer = identity("CUSTOMER");
-        long pet = ok("POST", "/pets", customer.token(), Map.of("name", "团团", "species", "CAT"), 201).path("id").asLong();
+        String photo = upload(customer, "pet.png", "image/png", Base64.getDecoder().decode(PNG), "PET_PHOTO");
+        long pet = ok("POST", "/pets", customer.token(), Map.of("name", "团团", "species", "CAT", "photoFileId", photo), 201)
+                .path("id").asLong();
         long order = ok("POST", "/orders", customer.token(), Map.of("serviceId", service, "petId", pet,
                 "requestId", UUID.randomUUID().toString(), "checkIn", start.toString(), "checkOut", end.toString()), 201)
                 .path("id").asLong();
-        ok("POST", "/institution/orders/" + order + "/accept", owner.token(), null, 200);
+        var accepted = ok("POST", "/institution/orders/" + order + "/accept", acceptToken, null, 200);
+        if (!owner.token().equals(acceptToken)) assertNoMoney(accepted);
         ok("POST", "/wallet/demo-topups", customer.token(), Map.of("requestId", UUID.randomUUID().toString(), "amount", 200), 200);
         ok("POST", "/orders/" + order + "/payments/wallet", customer.token(), null, 200);
         return new Stay(owner, customer, institution, order, start);
     }
 
     private String upload(Identity owner, String filename, String mime, byte[] bytes) throws Exception {
+        return upload(owner, filename, mime, bytes, "HEALTH_RECORD");
+    }
+
+    private String upload(Identity owner, String filename, String mime, byte[] bytes, String purpose) throws Exception {
         String boundary = "phase4-" + UUID.randomUUID();
-        String start = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nHEALTH_RECORD\r\n"
+        String start = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\n" + purpose + "\r\n"
                 + "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
                 + "\"\r\nContent-Type: " + mime + "\r\n\r\n";
         String end = "\r\n--" + boundary + "--\r\n";
@@ -380,7 +566,11 @@ class PhaseFourMySqlTest {
     }
 
     private String login(String phone) {
-        return ok("POST", "/auth/login", null, Map.of("phone", phone, "password", PASSWORD), 200).path("accessToken").asString();
+        return login(phone, PASSWORD, 200).path("accessToken").asString();
+    }
+
+    private JsonNode login(String phone, String password, int status) {
+        return ok("POST", "/auth/login", null, Map.of("phone", phone, "password", password), status);
     }
 
     private int count(String sql, Object... parameters) {

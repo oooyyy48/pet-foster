@@ -294,9 +294,9 @@ public class OrderCommandService {
     }
 
     private FosterOrder lockInstitutionOrder(CurrentActor actor, long id) {
-        var candidate = access.getOwned(actor);
+        var candidate = access.memberInstitution(actor);
         var order = requireOrder(orders.lockInstitution(id, candidate.id()));
-        var institution = access.lockOwned(actor);
+        var institution = access.lockMemberForWork(actor);
         if (institution.status() != InstitutionStatus.APPROVED) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }

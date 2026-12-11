@@ -280,6 +280,7 @@ async function submit() {
           </header>
 
           <p v-if="notice" class="auth-notice" role="status">{{ notice }}</p>
+          <p v-else-if="mode === 'login' && route.query.passwordChanged === '1'" class="auth-notice" role="status">密码已更新，请使用新密码登录。</p>
           <p v-else-if="mode === 'login' && route.query.registered === '1'" class="auth-notice" role="status">账号已创建，请登录。</p>
           <p v-else-if="mode === 'login' && route.query.reason === 'expired'" class="auth-notice" role="status">会话已失效，请重新登录。</p>
 
@@ -306,7 +307,9 @@ async function submit() {
               </div>
             </template>
             <ElFormItem v-else-if="!recovery" label="账号（手机号、邮箱或昵称）" prop="identifier" for="auth-identifier" required>
-              <ElInput id="auth-identifier" v-model="form.identifier" autocomplete="username" maxlength="254" />
+              <ElInput id="auth-identifier" v-model="form.identifier" autocomplete="username" maxlength="254"
+                :aria-describedby="form.role === 'INSTITUTION' ? 'staff-sign-in-hint' : undefined" />
+              <small v-if="form.role === 'INSTITUTION'" id="staff-sign-in-hint">店员请使用店长开通账号时登记的手机号。</small>
             </ElFormItem>
 
             <ElFormItem v-if="recovery" label="恢复码" prop="recoveryCode" for="auth-recoveryCode" required>

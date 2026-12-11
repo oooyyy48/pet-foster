@@ -44,8 +44,11 @@ export function useWrite() {
     notice.value = ''
     pending.value = true
     try {
-      await action(controller.signal)
-      if (!controller.signal.aborted) notice.value = success
+      const result = await action(controller.signal)
+      if (!controller.signal.aborted) {
+        notice.value = success
+        return result
+      }
     } catch (cause) {
       if (!isCanceled(cause) && !controller.signal.aborted) error.value = cause
     } finally {

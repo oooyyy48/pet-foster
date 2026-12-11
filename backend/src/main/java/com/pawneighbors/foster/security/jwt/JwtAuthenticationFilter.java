@@ -2,6 +2,7 @@ package com.pawneighbors.foster.security.jwt;
 
 import com.pawneighbors.foster.account.service.AccountIdentityService;
 import com.pawneighbors.foster.common.error.ErrorCode;
+import com.pawneighbors.foster.security.config.InstitutionStaffPolicy;
 import com.pawneighbors.foster.security.config.SecurityErrorWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -29,7 +30,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return "POST".equals(request.getMethod()) && path.startsWith("/api/v1/auth/");
+        return "POST".equals(request.getMethod()) && (path.equals("/api/v1/auth/login")
+                || path.equals("/api/v1/auth/register") || path.equals("/api/v1/auth/recovery/complete"));
     }
 
     @Override
@@ -45,6 +47,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         var actor = subject.map(session -> identities.findSessionActor(session.accountId(), session.version())).orElse(null);
         if (actor == null) {
             errors.write(response, ErrorCode.UNAUTHENTICATED);
+            return;
+        }
+        if (actor.isStaff() && !InstitutionStaffPolicy.allows(request.getMethod(), request.getServletPath(),
+                actor.mustChangePassword())) {
+            errors.write(response, ErrorCode.FORBIDDEN);
             return;
         }
         var context = SecurityContextHolder.createEmptyContext();

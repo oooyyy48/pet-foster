@@ -58,7 +58,8 @@ class MediaServiceTest {
                 .when(transactions).execute(any(TransactionCallback.class));
         when(files.insert(anyString(), anyString(), anyLong(), any(MediaPurpose.class), anyLong())).thenReturn(1);
         when(ids.lastInsertId()).thenReturn(7L);
-        media = new MediaService(files, ids, settings, transactions, uploads.toString());
+        media = new MediaService(files, ids, settings, transactions,
+                mock(com.pawneighbors.foster.institution.service.InstitutionAccess.class), uploads.toString());
     }
 
     @Test

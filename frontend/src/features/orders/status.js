@@ -10,6 +10,12 @@ export const orderStatuses = {
   REFUNDED: '已退款',
 }
 
+export function operationalPaymentStatus(order) {
+  if (order.status === 'REFUNDED') return '已退款'
+  if (order.paidAt) return '已支付'
+  return order.status === 'AWAITING_PAYMENT' ? '待支付' : '未支付'
+}
+
 export const timelineReasons = {
   CONFIRMATION_TIMEOUT: '机构确认超时',
   PAYMENT_TIMEOUT: '支付超时关闭',

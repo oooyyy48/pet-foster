@@ -6,3 +6,4 @@ export const completeRecovery = (data, signal) => http.post('/auth/recovery/comp
 export const getRecoveryCodeStatus = signal => http.get('/me/recovery-code', { signal })
 export const issueRecoveryCode = (data, signal) => http.post('/me/recovery-code', data, { signal })
 export const me = () => http.get('/me')
+export const changeStaffPassword = (data, signal) => http.post('/me/password', data, { signal })

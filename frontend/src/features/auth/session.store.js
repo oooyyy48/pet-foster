@@ -39,6 +39,7 @@ export const useSessionStore = defineStore('session', () => {
   let version = 0
   let controller = new AbortController()
   let restoration
+  let staffCheck
   let timer
 
   function current() {
@@ -55,6 +56,7 @@ export const useSessionStore = defineStore('session', () => {
     account.value = null
     expired.value = invalid
     restoration = undefined
+    staffCheck = undefined
     unread.stop()
     unread.$reset()
     assistant.$reset()
@@ -104,5 +106,17 @@ export const useSessionStore = defineStore('session', () => {
     return restoration
   }
 
-  return { account, expired, current, clear, invalidate, signIn, restore }
+  async function revalidateStaff() {
+    if (!token || account.value?.institutionRole !== 'STAFF' || staffCheck) return staffCheck
+    const requestVersion = version
+    const check = me().catch(() => {
+      // The HTTP interceptor handles 401; transient connection errors do not log out the user.
+    }).finally(() => {
+      if (version === requestVersion) staffCheck = undefined
+    })
+    staffCheck = check
+    return check
+  }
+
+  return { account, expired, current, clear, invalidate, signIn, restore, revalidateStaff }
 })

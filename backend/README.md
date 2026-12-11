@@ -48,6 +48,12 @@ V4 增加宠物照片关联，V5 增加模拟账务，V6 增加客服答复元�
 
 V11 给机构增加坐标系标记，既有经纬度数值不变，初始标记为 `LEGACY_UNVERIFIED`。这样的记录保留在普通列表和历史快照中，不参与地图标记、区域或距离筛选；机构可通过改址申请重新选点并复核。重新导入 `demo.sql` 不会覆盖已存在的机构位置；不要仅修改旧记录的坐标系标记来启用地图。
 
+V12 增加机构店员账户绑定与员工操作审计。旧机构主账号继续作为唯一店长，无需为既有账号回填；机构、历史订单、结算和钱包归属不变。发布时先备份、应用迁移，并同时更新后端与前端；开放员工创建前确认所有旧后端已停止服务。创建店员后不要回滚到不识别 `staff_institution_id` 的后端，应前向修复。
+
+验证带历史数据的升级时，将 `FOSTER_TEST_UPGRADE_DB_URL` 指向另一个专用空测试库，运行 `.\mvnw.cmd -Dtest=InstitutionStaffMigrationMySqlTest test`；测试先建 V11 并写入测试数据，再迁移至 V12。
+
+已审核机构的店长可通过 `GET/POST /api/v1/institution/staff` 管理列表与创建，`PATCH /api/v1/institution/staff/{id}/status` 设置 `{ "disabled": true }` 或恢复，`POST /api/v1/institution/staff/{id}/password-reset` 重置。创建与重置的响应仅当次返回有效期 24 小时的临时密码。店员用手机号在机构入口登录，首次只能查看本人会话及调用 `POST /api/v1/me/password`（`currentPassword`、`newPassword`、`confirmPassword`）；改密后须重新登录。门店停用不解除平台封禁。`/api/v1/me` 与登录响应返回 `institutionRole`、`institutionId`、`permissions`、`mustChangePassword`。店员的订单列表、详情与操作响应不包含价格和退款规则快照。
+
 公开搜索 `/api/v1/institutions` 的地理筛选使用 `coordinateSystem=GCJ02`。范围用 `west/south/east/north` 四个字段（不跨反经线），距离用 `longitude/latitude`，可搭配 `radiusKm`；两组不能同传。不带地理筛选的旧调用无需改动。新入驻的 `profile.coordinateSystem` 和改址请求的 `coordinateSystem` 均须为 `GCJ02`。已审核机构通过 `POST /api/v1/institution/location-change-requests` 送审，通过 `GET /api/v1/institution/location-change-requests/latest` 查询（无申请时 `data` 为 `null`）。审核仍走原有队列和详情；有未结束预约时通过请求返回 `409 LOCATION_CHANGE_HAS_OPEN_ORDERS`，申请保留待审。
 
 V7 增加接单截止时间与宠物日期冲突查询索引，迁移时为已有待确认预约设置两小时窗口。新预约须在创建后两小时内确认，且截至计划入住日结束。接单和付款共用超时扫描配置。

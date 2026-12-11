@@ -55,20 +55,34 @@ public interface AccountMapper {
             SELECT id, phone, nickname, email, password_hash, role, status, last_login_at,
                    password_reset_required, credential_version,
                    (SELECT avatar_file_id FROM customer_profile WHERE account_id = account.id) AS avatar_file_id
-            FROM account WHERE role = #{role} AND (email = #{identifier} OR nickname = #{identifier})
+            FROM account WHERE role = #{role} AND staff_institution_id IS NULL
+              AND (email = #{identifier} OR nickname = #{identifier})
             LIMIT 2
             """)
     List<AccountEntity> findByAlias(String identifier, AccountRole role);
 
-    @Select("SELECT id, phone, role FROM account WHERE id = #{id} AND status = 'ACTIVE'")
+    @Select("""
+            SELECT id, phone, role, staff_institution_id,
+                   staff_temp_password_expires_at IS NOT NULL AS must_change_password, credential_version
+            FROM account WHERE id = #{id} AND staff_institution_id IS NULL AND status = 'ACTIVE'
+            """)
     CurrentActor findActiveActor(long id);
 
     @Select("""
-            SELECT id, phone, role FROM account
-            WHERE id = #{id} AND status = 'ACTIVE' AND credential_version = #{version}
-              AND NOT password_reset_required
+            SELECT a.id, a.phone, a.role, a.staff_institution_id,
+                   a.staff_temp_password_expires_at IS NOT NULL AS must_change_password, a.credential_version
+            FROM account a
+            LEFT JOIN institution i ON i.id = a.staff_institution_id
+            LEFT JOIN account owner ON owner.id = i.owner_account_id
+            WHERE a.id = #{id} AND a.status = 'ACTIVE' AND a.credential_version = #{version}
+              AND NOT a.password_reset_required
+              AND (a.staff_institution_id IS NULL OR (
+                  NOT a.staff_disabled AND i.status = 'APPROVED'
+                  AND owner.role = 'INSTITUTION' AND owner.status = 'ACTIVE'
+                  AND (a.staff_temp_password_expires_at IS NULL OR a.staff_temp_password_expires_at > #{now})
+              ))
             """)
-    CurrentActor findSessionActor(long id, long version);
+    CurrentActor findSessionActor(long id, long version, LocalDateTime now);
 
     @Select("""
             SELECT a.id, a.phone, a.role, a.nickname, a.email, p.avatar_file_id
@@ -77,7 +91,7 @@ public interface AccountMapper {
             """)
     AccountEntity findActiveProfile(long id);
 
-    @Select("SELECT id, phone, role, status FROM account WHERE id = #{id} FOR UPDATE")
+    @Select("SELECT id, phone, role, status, staff_institution_id FROM account WHERE id = #{id} FOR UPDATE")
     AccountEntity lockById(long id);
 
     @Update("""
@@ -86,6 +100,12 @@ public interface AccountMapper {
             """)
     int recordLogin(long id, long version, LocalDateTime now);
 
-    @Update("UPDATE account SET status = #{status} WHERE id = #{id}")
+    @Update("UPDATE account SET status = #{status}, credential_version = credential_version + 1 WHERE id = #{id}")
     int updateStatus(long id, AccountStatus status);
+
+    @Update("""
+            UPDATE account SET credential_version = credential_version + 1
+            WHERE staff_institution_id = (SELECT id FROM institution WHERE owner_account_id = #{ownerId})
+            """)
+    void revokeInstitutionStaffSessions(long ownerId);
 }

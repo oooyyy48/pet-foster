@@ -2,6 +2,8 @@
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSessionStore } from '@/features/auth/session.store'
+import { isInstitutionStaff } from '@/app/router/institution-access'
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronDown,
   CircleAlert, Clock, History, HeartHandshake, MapPin, MessageSquareHeart, PawPrint,
@@ -18,7 +20,7 @@ import { useUnreadStore } from '@/features/notifications/unread.store'
 import { getBalance } from '@/features/wallet/api'
 import { cents } from '@/shared/lib/money'
 import { getOrder, orderAction } from './api'
-import { orderStatuses, timelineReasons } from './status'
+import { operationalPaymentStatus, orderStatuses, timelineReasons } from './status'
 import { customerOrderTone, petInitial } from './customer-order-presentation'
 import { exceptions, orderExceptions } from './exceptions'
 import OrderActionDialog from './OrderActionDialog.vue'
@@ -35,6 +37,8 @@ import { fulfillmentLocation, fulfillmentQuery, fulfillmentQueues } from '@/feat
 const route = useRoute()
 const router = useRouter()
 const role = computed(() => route.meta.orderRole)
+const session = useSessionStore()
+const staffView = computed(() => role.value === 'institution' && isInstitutionStaff(session.account))
 const id = computed(() => route.params.id)
 const resource = computed(() => [role.value, id.value])
 const detail = useRead(resource, ([role, id], signal) => getOrder(role, id, signal), { keepDataOnReload: true })
@@ -232,7 +236,7 @@ async function submit() {
     if (kind === 'reject' && !reason.value.trim()) throw new ApiError('REASON_REQUIRED', '请填写拒单原因。')
     try {
       await orderAction(role.value, currentId, kind, ['cancel', 'reject'].includes(kind) ? { reason: reason.value.trim() } : undefined, signal)
-      unread.refresh()
+      if (!staffView.value) unread.refresh()
       succeeded = true
       if (id.value === currentId) {
         reason.value = ''
@@ -354,13 +358,14 @@ async function submit() {
               <OrderStatusBadge :status="order.status" />
             </div>
             <p class="overview-subtitle">
-              {{ role === 'institution' ? order.customerName || '客户 #' + order.customerAccountId : order.institutionName }} · {{ order.serviceName }}
+              {{ role === 'institution' ? order.customerName || (order.customerAccountId ? `客户 #${order.customerAccountId}` : '客户') : order.institutionName }} · {{ order.serviceName }}
             </p>
           </div>
         </div>
         <div class="overview-amount-box">
-          <span>订单金额</span>
-          <strong class="money-value"><MoneyAmount :value="order.totalAmount" /></strong>
+          <span>{{ staffView ? '支付状态' : '订单金额' }}</span>
+          <strong v-if="staffView">{{ operationalPaymentStatus(order) }}</strong>
+          <strong v-else class="money-value"><MoneyAmount :value="order.totalAmount" /></strong>
         </div>
       </div>
 

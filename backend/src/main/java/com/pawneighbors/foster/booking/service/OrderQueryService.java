@@ -61,7 +61,7 @@ public class OrderQueryService {
         if (from != null && to != null && from.isAfter(to)) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
-        return summaries(orders.listInstitution(new Page<>(page, size), institutions.getOwned(actor).id(), status,
+        return summaries(orders.listInstitution(new Page<>(page, size), institutions.memberInstitution(actor).id(), status,
                 keyword, from, to, sort));
     }
 
@@ -126,7 +126,7 @@ public class OrderQueryService {
     }
 
     public FosterOrder institutionOrder(CurrentActor actor, long id) {
-        return requireOrder(orders.findInstitution(id, institutions.getOwned(actor).id()));
+        return requireOrder(orders.findInstitution(id, institutions.memberInstitution(actor).id()));
     }
 
     public static FosterOrder requireOrder(FosterOrder order) {

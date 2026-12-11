@@ -5,6 +5,11 @@ import com.pawneighbors.foster.account.model.AccountStatus;
 import java.time.LocalDateTime;
 
 public class AccountEntity {
+    private Long staffInstitutionId;
+
+    public Long getStaffInstitutionId() { return staffInstitutionId; }
+    public void setStaffInstitutionId(Long staffInstitutionId) { this.staffInstitutionId = staffInstitutionId; }
+
     private Long id;
     private String phone;
     private String nickname;

@@ -35,7 +35,7 @@ public class InstitutionFulfillmentService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public InstitutionFulfillment read(CurrentActor actor, FulfillmentQueue queue, long page) {
-        var institution = institutions.getOwned(actor);
+        var institution = institutions.memberInstitution(actor);
         if (institution.status() != InstitutionStatus.APPROVED) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }

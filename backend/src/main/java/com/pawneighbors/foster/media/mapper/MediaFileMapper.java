@@ -63,6 +63,25 @@ public interface MediaFileMapper {
             """)
     boolean belongsToVisibleOrder(long id, long viewer, boolean admin);
 
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM pet p JOIN foster_order o ON o.pet_id = p.id
+                WHERE p.photo_file_id = #{id} AND o.institution_id = #{institution}
+            )
+            """)
+    boolean belongsToInstitutionPet(long id, long institution);
+
+    @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM health_record_media m
+                JOIN health_record h ON h.id = m.health_record_id
+                JOIN foster_order o ON o.id = h.order_id
+                JOIN institution i ON i.id = o.institution_id
+                WHERE m.file_id = #{id} AND (i.id = #{institution,jdbcType=BIGINT} OR i.owner_account_id = #{actor})
+            )
+            """)
+    boolean belongsToInstitutionHealthRecord(long id, Long institution, long actor);
+
     @Insert("""
             INSERT INTO media_file (relative_path, mime_type, size_bytes, purpose, uploaded_by)
             VALUES (#{path}, #{mime}, #{size}, #{purpose}, #{owner})

@@ -55,7 +55,8 @@ public class OrderFulfillmentService {
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
     public Summary checkIn(CurrentActor actor, long id) {
-        var order = requireOrder(orders.lockInstitution(id, institutions.getOwned(actor).id()));
+        var order = requireOrder(orders.lockInstitution(id, institutions.memberInstitution(actor).id()));
+        if (actor.isStaff()) institutions.lockMemberForWork(actor);
         if (order.status() == OrderStatus.CHECKED_IN) {
             return Summary.from(order);
         }
@@ -71,7 +72,8 @@ public class OrderFulfillmentService {
     @Retryable(includes = PessimisticLockingFailureException.class, maxRetries = 2, delay = 30, jitter = 15)
     @Transactional
     public Summary checkOut(CurrentActor actor, long id) {
-        var order = requireOrder(orders.lockInstitution(id, institutions.getOwned(actor).id()));
+        var order = requireOrder(orders.lockInstitution(id, institutions.memberInstitution(actor).id()));
+        if (actor.isStaff()) institutions.lockMemberForWork(actor);
         if (order.status() == OrderStatus.COMPLETED) {
             return Summary.from(order);
         }

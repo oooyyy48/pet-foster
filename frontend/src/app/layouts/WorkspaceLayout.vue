@@ -17,6 +17,8 @@ const props = defineProps({
   title: { type: String, required: true },
   menu: { type: Array, required: true },
   illustration: { type: String, required: true },
+  identityRole: { type: String, default: '' },
+  showInbox: { type: Boolean, default: true },
 })
 
 const session = useSessionStore()
@@ -136,7 +138,10 @@ watch(() => route.path, () => closeDrawer())
 
 function updateUnread() {
   if (document.hidden) unread.stop()
-  else if (session.account) unread.refresh()
+  else if (session.account) {
+    if (props.showInbox) unread.refresh()
+    else session.revalidateStaff()
+  }
 }
 
 onMounted(() => {
@@ -210,7 +215,8 @@ function signOut() {
           <span class="workspace-location-current" :title="pageLabel">{{ pageLabel || title }}</span>
         </div>
         <span class="workspace-identity" :title="session.account?.nickname || session.account?.phone">{{ session.account?.nickname || session.account?.phone }}</span>
-        <RouterLink v-if="session.account" class="button button-quiet workspace-inbox" :to="{ name: inbox }" title="通知">
+        <span v-if="identityRole" class="workspace-role-tag">{{ identityRole }}</span>
+        <RouterLink v-if="session.account && showInbox" class="button button-quiet workspace-inbox" :to="{ name: inbox }" title="通知">
           <Bell aria-hidden="true" :size="17" />
           <span class="workspace-inbox-label">通知</span>
           <span v-if="unread.count" class="unread-badge" :aria-label="unread.count + ' 条未读'">{{ unread.count > 99 ? '99+' : unread.count }}</span>

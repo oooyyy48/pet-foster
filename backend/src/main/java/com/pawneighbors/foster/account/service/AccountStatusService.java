@@ -43,10 +43,15 @@ public class AccountStatusService {
         }
         if (target.getStatus() != request.status()) {
             if (request.status() == AccountStatus.DISABLED && target.getRole() == AccountRole.INSTITUTION
+                    && target.getStaffInstitutionId() == null
                     && orders.hasPaidOrdersRequiringCare(accountId)) {
                 throw new BusinessException(ErrorCode.INSTITUTION_HAS_ACTIVE_STAYS);
             }
             accounts.updateStatus(accountId, request.status());
+            if (request.status() == AccountStatus.DISABLED && target.getRole() == AccountRole.INSTITUTION
+                    && target.getStaffInstitutionId() == null) {
+                accounts.revokeInstitutionStaffSessions(accountId);
+            }
             var change = json.createObjectNode().put("before", target.getStatus().name())
                     .put("after", request.status().name());
             audit.append(actor, "ACCOUNT_STATUS_CHANGED", "ACCOUNT", accountId, request.reason(), change);

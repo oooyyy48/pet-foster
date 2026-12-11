@@ -8,6 +8,7 @@ import com.pawneighbors.foster.security.jwt.JwtTokenService;
 import jakarta.servlet.DispatcherType;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,6 +27,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 public class SecurityConfig {
+    private static final Pattern ORDER_MESSAGE_EVENTS = Pattern.compile("/api/v1/order-conversations/[0-9]+/messages/events");
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(12);
@@ -44,6 +47,11 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) -> errors.write(res, ErrorCode.FORBIDDEN)))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Only the container's completion dispatch; initial SSE requests still require authentication
+                        // and the controller checks order membership before opening the stream.
+                        .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ASYNC
+                                && request.getMethod().equals("GET")
+                                && ORDER_MESSAGE_EVENTS.matcher(request.getServletPath()).matches()).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/recovery/complete").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/institutions", "/api/v1/institutions/{id}",

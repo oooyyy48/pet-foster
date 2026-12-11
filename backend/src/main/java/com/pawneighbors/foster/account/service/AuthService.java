@@ -12,7 +12,6 @@ import com.pawneighbors.foster.account.model.AccountStatus;
 import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.finance.service.WalletService;
-import com.pawneighbors.foster.admin.service.SiteOwnerService;
 import com.pawneighbors.foster.security.jwt.JwtTokenService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,16 +28,16 @@ public class AuthService {
     private final JwtTokenService tokens;
     private final Clock clock;
     private final String dummyHash;
-    private final SiteOwnerService owners;
+    private final AccountIdentityService identities;
 
     public AuthService(AccountMapper accounts, WalletService wallets, PasswordEncoder passwords,
-                       JwtTokenService tokens, Clock clock, SiteOwnerService owners) {
+                       JwtTokenService tokens, Clock clock, AccountIdentityService identities) {
         this.accounts = accounts;
         this.wallets = wallets;
         this.passwords = passwords;
         this.tokens = tokens;
         this.clock = clock;
-        this.owners = owners;
+        this.identities = identities;
         this.dummyHash = passwords.encode("dummy-login-verification");
     }
 
@@ -83,12 +82,12 @@ public class AuthService {
         if (!correct || account == null || account.getStatus() != AccountStatus.ACTIVE || account.isPasswordResetRequired()) {
             throw new BusinessException(failure);
         }
-        if (accounts.recordLogin(account.getId(), account.getCredentialVersion(), LocalDateTime.now(clock)) != 1) {
+        var actor = identities.findSessionActor(account.getId(), account.getCredentialVersion());
+        if (actor == null || accounts.recordLogin(account.getId(), account.getCredentialVersion(), LocalDateTime.now(clock)) != 1) {
             throw new BusinessException(failure);
         }
         return new LoginResponse(tokens.issue(account.getId(), account.getCredentialVersion()),
-                "Bearer", tokens.expiresInSeconds(), AccountResponse.from(account,
-                        account.getRole() == AccountRole.ADMIN && owners.isOwner(account.getId())));
+                "Bearer", tokens.expiresInSeconds(), identities.response(account, actor));
     }
 
     static AccountEntity findByIdentifier(AccountMapper accounts, String identifier, AccountRole role) {

@@ -38,7 +38,7 @@ public class InstitutionOrderController {
     }
 
     @GetMapping
-    public ApiResponse<PageResult<OrderResponses.Summary>> list(@AuthenticationPrincipal CurrentActor actor,
+    public ApiResponse<?> list(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
             @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize,
             @RequestParam(required = false) OrderStatus status,
@@ -46,32 +46,42 @@ public class InstitutionOrderController {
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to,
             @RequestParam(defaultValue = "CREATED") @Pattern(regexp = "CREATED|CHECK_IN|PRIORITY") String sort) {
-        return ApiResponse.success(queries.institutionList(actor, page, pageSize, status, keyword, from, to, sort));
+        var result = queries.institutionList(actor, page, pageSize, status, keyword, from, to, sort);
+        if (actor.isStaff()) {
+            return ApiResponse.success(new PageResult<>(result.items().stream().map(OrderResponses.StaffSummary::from).toList(),
+                    result.total(), result.page(), result.pageSize()));
+        }
+        return ApiResponse.success(result);
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<OrderResponses.Detail> detail(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
-        return ApiResponse.success(queries.institutionDetail(actor, id));
+    public ApiResponse<?> detail(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
+        var result = queries.institutionDetail(actor, id);
+        return ApiResponse.success(actor.isStaff() ? OrderResponses.StaffDetail.from(result) : result);
     }
 
     @PostMapping("/{id}/check-in")
-    public ApiResponse<OrderResponses.Summary> checkIn(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
-        return ApiResponse.success(fulfillment.checkIn(actor, id));
+    public ApiResponse<?> checkIn(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
+        return action(actor, fulfillment.checkIn(actor, id));
     }
 
     @PostMapping("/{id}/check-out")
-    public ApiResponse<OrderResponses.Summary> checkOut(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
-        return ApiResponse.success(fulfillment.checkOut(actor, id));
+    public ApiResponse<?> checkOut(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
+        return action(actor, fulfillment.checkOut(actor, id));
     }
 
     @PostMapping("/{id}/accept")
-    public ApiResponse<OrderResponses.Summary> accept(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
-        return ApiResponse.success(commands.accept(actor, id));
+    public ApiResponse<?> accept(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id) {
+        return action(actor, commands.accept(actor, id));
     }
 
     @PostMapping("/{id}/reject")
-    public ApiResponse<OrderResponses.Summary> reject(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id,
+    public ApiResponse<?> reject(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id,
                                                      @Valid @RequestBody OrderRequests.Rejection request) {
-        return ApiResponse.success(commands.reject(actor, id, request.reason()));
+        return action(actor, commands.reject(actor, id, request.reason()));
+    }
+
+    private ApiResponse<?> action(CurrentActor actor, OrderResponses.Summary order) {
+        return ApiResponse.success(actor.isStaff() ? OrderResponses.StaffSummary.from(order) : order);
     }
 }

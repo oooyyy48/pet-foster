@@ -52,6 +52,49 @@ public final class OrderResponses {
                          JsonNode careSnapshot) {
     }
 
+    /** Explicit projection: new fields on the manager/customer DTO cannot leak to employees. */
+    public record StaffSummary(String id, String orderNo, String institutionId, String serviceId, String petId,
+                               String serviceName, LocalDate checkIn, LocalDate checkOut, String timeZone,
+                               int nights, int petCount, OrderStatus status, Instant payDeadlineAt, Instant paidAt,
+                               Instant checkedInAt, Instant checkedOutAt, Instant createdAt, String petName,
+                               String institutionName, String customerName, Instant confirmationDeadlineAt,
+                               String previousOrderId, String petPhotoFileId) {
+        public static StaffSummary from(Summary order) {
+            return new StaffSummary(order.id(), order.orderNo(), order.institutionId(), order.serviceId(), order.petId(),
+                    order.serviceName(), order.checkIn(), order.checkOut(), order.timeZone(), order.nights(),
+                    order.petCount(), order.status(), order.payDeadlineAt(), order.paidAt(), order.checkedInAt(),
+                    order.checkedOutAt(), order.createdAt(), order.petName(), order.institutionName(),
+                    order.customerName(), order.confirmationDeadlineAt(), order.previousOrderId(), order.petPhotoFileId());
+        }
+    }
+
+    public record StaffTimeline(OrderStatus fromStatus, OrderStatus toStatus, String actorType, String actorAccountId,
+                                String reasonCode, Instant createdAt) {
+        static StaffTimeline from(TimelineEntry event) {
+            return new StaffTimeline(event.fromStatus(), event.toStatus(), event.actorType(), event.actorAccountId(),
+                    event.reasonCode(), event.createdAt());
+        }
+    }
+
+    public record StaffCare(String petName, String specialCareNotes, String vaccinationNotes) {
+        static StaffCare from(JsonNode care) {
+            return care == null ? null : new StaffCare(text(care, "petName"), text(care, "specialCareNotes"),
+                    text(care, "vaccinationNotes"));
+        }
+
+        private static String text(JsonNode care, String key) {
+            var field = care.path(key);
+            return field.isTextual() ? field.asText() : null;
+        }
+    }
+
+    public record StaffDetail(StaffSummary order, PetResponse pet, List<StaffTimeline> timeline, StaffCare careSnapshot) {
+        public static StaffDetail from(Detail detail) {
+            return new StaffDetail(StaffSummary.from(detail.order()), detail.pet(),
+                    detail.timeline().stream().map(StaffTimeline::from).toList(), StaffCare.from(detail.careSnapshot()));
+        }
+    }
+
     public record TimelineEntry(OrderStatus fromStatus, OrderStatus toStatus, String actorType, String actorAccountId,
                                 String reasonCode, String reason, Instant createdAt) {
         public static TimelineEntry from(OrderHistory row) {

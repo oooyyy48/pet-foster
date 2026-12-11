@@ -64,7 +64,8 @@ public class HealthRecordService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public HealthRecordResponse create(CurrentActor actor, long orderId, HealthRecordRequest request) {
-        var order = requireOrder(orders.lockInstitution(orderId, institutions.getOwned(actor).id()));
+        var order = requireOrder(orders.lockInstitution(orderId, institutions.memberInstitution(actor).id()));
+        if (actor.isStaff()) institutions.lockMemberForWork(actor);
         if (order.checkedInAt() == null || (order.status() != OrderStatus.CHECKED_IN && order.status() != OrderStatus.REFUND_PENDING)) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }

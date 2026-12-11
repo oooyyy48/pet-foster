@@ -259,6 +259,15 @@ html:has(.workspace) { scrollbar-gutter: stable; }
 }
 .workspace-location-section { flex: none; color: var(--muted); }
 .workspace-location-current,
+.workspace-role-tag {
+  flex: none;
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 700;
+}
 .workspace-identity {
   overflow: hidden;
   text-overflow: ellipsis;

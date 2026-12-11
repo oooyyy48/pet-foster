@@ -2,6 +2,8 @@
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSessionStore } from '@/features/auth/session.store'
+import { isInstitutionStaff } from '@/app/router/institution-access'
 import { ArrowRight, ClipboardList, Clock3, RefreshCw, ShieldAlert } from 'lucide-vue-next'
 import { useRead } from '@/shared/composables/request'
 import { dateInZone, formatTime, pageNumber } from '@/shared/lib/fields'
@@ -12,14 +14,17 @@ import { listOrders } from './api'
 import CustomerOrderCard from './CustomerOrderCard.vue'
 import OrderStatusBadge from './OrderStatusBadge.vue'
 import { groupCustomerOrders } from './customer-order-presentation'
-import { orderStatuses } from './status'
+import { operationalPaymentStatus, orderStatuses } from './status'
 import { exceptions, orderExceptions } from './exceptions'
 
 const route = useRoute()
 const router = useRouter()
+const session = useSessionStore()
 const role = computed(() => route.meta.orderRole)
 const admin = computed(() => role.value === 'admin')
 const institution = computed(() => role.value === 'institution')
+const staffView = computed(() => institution.value && isInstitutionStaff(session.account))
+const customerLabel = order => order.customerName || (order.customerAccountId ? `客户 #${order.customerAccountId}` : '客户')
 const queryText = (key) => typeof route.query[key] === 'string' ? route.query[key] : ''
 const groups = { all: '全部预约', tasks: '待处理与售后', care: '照护中', upcoming: '即将入住', history: '历史预约' }
 const filters = computed(() => ({
@@ -263,14 +268,14 @@ function search() {
     <template v-else-if="institution">
       <div class="table-wrap institution-table">
         <table aria-label="机构预约">
-          <thead><tr><th scope="col">宠物 / 客户</th><th scope="col">套餐 / 订单号</th><th scope="col">寄养日期</th><th scope="col">状态</th><th scope="col">金额</th><th scope="col">操作</th></tr></thead>
+          <thead><tr><th scope="col">宠物 / 客户</th><th scope="col">套餐 / 订单号</th><th scope="col">寄养日期</th><th scope="col">状态</th><th scope="col">{{ staffView ? '支付状态' : '金额' }}</th><th scope="col">操作</th></tr></thead>
           <tbody>
             <tr v-for="order in orders.data.value.items" :id="'order-row-' + order.id" :key="order.id" tabindex="-1" class="institution-order-row" data-page-enter="row">
-              <th scope="row">{{ order.petName || '宠物' }}<small>{{ order.customerName || '客户 #' + order.customerAccountId }}</small></th>
+              <th scope="row">{{ order.petName || '宠物' }}<small>{{ customerLabel(order) }}</small></th>
               <td>{{ order.serviceName }}<small>{{ order.orderNo }}</small></td>
               <td>{{ order.checkIn }} 至 {{ order.checkOut }}<small>{{ order.nights }} 晚</small></td>
               <td><OrderStatusBadge :status="order.status" /><small v-if="order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt">{{ formatTime(order.confirmationDeadlineAt, order.timeZone) }} 截止</small></td>
-              <td><MoneyAmount :value="order.totalAmount" /></td>
+              <td><span v-if="staffView">{{ operationalPaymentStatus(order) }}</span><MoneyAmount v-else :value="order.totalAmount" /></td>
               <td><RouterLink :to="orderLocation(order)">{{ taskFor(order)[0] }}</RouterLink></td>
             </tr>
           </tbody>
@@ -280,9 +285,9 @@ function search() {
         <li v-for="order in orders.data.value.items" :id="`order-row-${order.id}-mobile`" :key="order.id" tabindex="-1" class="institution-order-row" data-page-enter="row">
           <div class="institution-card-head"><strong>{{ order.petName || '宠物' }}</strong><OrderStatusBadge :status="order.status" />
             <RouterLink :to="orderLocation(order)">{{ taskFor(order)[0] }}</RouterLink></div>
-          <p>{{ order.customerName || '客户 #' + order.customerAccountId }} · {{ order.serviceName }} <small>{{ order.orderNo }}</small></p>
+          <p>{{ customerLabel(order) }} · {{ order.serviceName }} <small>{{ order.orderNo }}</small></p>
           <div class="institution-card-meta"><span>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.nights }} 晚</span>
-            <MoneyAmount :value="order.totalAmount" /></div>
+            <span v-if="staffView">{{ operationalPaymentStatus(order) }}</span><MoneyAmount v-else :value="order.totalAmount" /></div>
           <small v-if="order.status === 'PENDING_CONFIRMATION' && order.confirmationDeadlineAt">接单截止 {{ formatTime(order.confirmationDeadlineAt, order.timeZone) }}</small>
         </li>
       </ul>
