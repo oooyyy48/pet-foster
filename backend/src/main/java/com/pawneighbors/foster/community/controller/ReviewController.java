@@ -53,4 +53,11 @@ public class ReviewController {
                                              @Valid @RequestBody ReviewRequests.Reply request) {
         return ApiResponse.success(reviews.reply(actor, id, request));
     }
+
+    @PostMapping("/institution/reviews/{id}/reports")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<ReviewResponse> report(@AuthenticationPrincipal CurrentActor actor, @PathVariable @Positive long id,
+                                              @Valid @RequestBody ReviewRequests.Report request) {
+        return ApiResponse.success(reviews.report(actor, id, request));
+    }
 }

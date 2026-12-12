@@ -102,6 +102,7 @@ const routes = [
       { path: 'orders/:id', name: 'admin-order', meta: { title: '预约详情', orderRole: 'admin' }, component: () => import('@/features/orders/OrderDetailPage.vue') },
       { path: 'complaints', name: 'admin-complaints', meta: { title: '投诉管理', complaintRole: 'admin' }, component: () => import('@/features/community/ComplaintListPage.vue') },
       { path: 'complaints/:id', name: 'admin-complaint', meta: { title: '投诉详情', complaintRole: 'admin' }, component: () => import('@/features/community/ComplaintDetailPage.vue') },
+      { path: 'reviews', name: 'admin-reviews', meta: { title: '评价治理' }, component: () => import('@/features/community/AdminReviewListPage.vue') },
       { path: 'notifications', name: 'admin-notifications', meta: { title: '站内通知' }, component: () => import('@/features/notifications/InboxPage.vue') },
     ],
   },

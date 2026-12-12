@@ -58,4 +58,17 @@ public class NotificationOutboxService {
                         + " 天可预订，请及时在日容量中开放日期。",
                 "SERVICE_PACKAGE", serviceId);
     }
+
+    public void reviewReceived(long reviewId, long recipient) {
+        outbox.notifyReview("review:received:" + reviewId, recipient, reviewId);
+    }
+
+    public void reviewReplied(long reviewId, long recipient, long orderId) {
+        outbox.notifyOrder("review:replied:" + reviewId, recipient, "REVIEW_REPLY", "机构已回复评价",
+                "机构回复了你的寄养评价，请打开订单查看。", orderId);
+    }
+
+    public void reviewReported(long reportId, long reviewId) {
+        outbox.notifyReviewModerators("review:reported:" + reportId, reviewId);
+    }
 }

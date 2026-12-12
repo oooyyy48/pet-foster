@@ -63,6 +63,21 @@ public interface InstitutionMapper {
     @Update("UPDATE institution SET rating_sum = rating_sum + #{stars}, rating_count = rating_count + 1 WHERE id = #{id}")
     int addRating(long id, int stars);
 
+    @Update("""
+            UPDATE institution i
+            LEFT JOIN (
+                SELECT o.institution_id AS institution_id, COUNT(*) AS review_count,
+                       COALESCE(SUM(r.stars), 0) AS review_sum
+                FROM review r JOIN foster_order o ON o.id = r.order_id
+                WHERE r.status = 'VISIBLE' AND o.institution_id = #{id}
+                GROUP BY o.institution_id
+            ) x ON x.institution_id = i.id
+            SET i.rating_count = COALESCE(x.review_count, 0),
+                i.rating_sum = COALESCE(x.review_sum, 0)
+            WHERE i.id = #{id}
+            """)
+    int recalculateRating(long id);
+
     @Update("UPDATE institution SET status = #{status} WHERE id = #{id}")
     int updateStatus(long id, InstitutionStatus status);
 

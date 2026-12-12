@@ -332,6 +332,84 @@ class PhaseFourMySqlTest {
     }
 
     @Test
+    void reportsHidesRestoresReviewsAndRecalculatesRating() throws Exception {
+        var stay = paidStay();
+        var owner = stay.owner();
+        var customer = stay.customer();
+        var orderPath = "/orders/" + stay.order();
+        var ownerPath = "/institution" + orderPath;
+        ok("POST", ownerPath + "/check-in", owner.token(), null, 200);
+        ok("POST", ownerPath + "/check-out", owner.token(), null, 200);
+
+        var review = ok("POST", orderPath + "/reviews", customer.token(), Map.of("stars", 5, "content", "照护细致"), 201);
+        long reviewId = review.path("id").asLong();
+        assertThat(review.path("status").asString()).isEqualTo("VISIBLE");
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE category='REVIEW' AND resource_id=? AND account_id=?",
+                reviewId, owner.id())).isEqualTo(1);
+
+        ok("PUT", "/institution/reviews/" + reviewId + "/reply", owner.token(), Map.of("content", "谢谢"), 200);
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE category='REVIEW_REPLY' AND resource_id=? AND account_id=?",
+                stay.order(), customer.id())).isEqualTo(1);
+
+        ok("POST", "/institution/reviews/" + reviewId + "/reports", customer.token(), Map.of("reason", "不实"), 403);
+        var outsider = approvedOwner();
+        ok("POST", "/institution/reviews/" + reviewId + "/reports", outsider.token(), Map.of("reason", "越权"), 404);
+        var reported = ok("POST", "/institution/reviews/" + reviewId + "/reports", owner.token(),
+                Map.of("reason", "与事实不符"), 201);
+        assertThat(reported.path("reportStatus").asString()).isEqualTo("PENDING");
+        ok("POST", "/institution/reviews/" + reviewId + "/reports", owner.token(), Map.of("reason", "重复"), 409);
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE category='REVIEW_REPORT' AND resource_id=?", reviewId))
+                .isPositive();
+
+        var admin = login(ADMIN);
+        var queue = ok("GET", "/admin/reviews?reported=true&institutionId=" + stay.institution(), admin, null, 200);
+        assertThat(queue.path("total").asInt()).isEqualTo(1);
+        var item = queue.path("items").get(0);
+        assertThat(item.path("id").asString()).isEqualTo(Long.toString(reviewId));
+        assertThat(item.path("institutionName").asString()).isEqualTo("测试机构");
+        assertThat(item.path("reportReason").asString()).isEqualTo("与事实不符");
+
+        var hidden = ok("PATCH", "/admin/reviews/" + reviewId, admin,
+                Map.of("action", "HIDE", "note", "内容与订单不符"), 200);
+        assertThat(hidden.path("status").asString()).isEqualTo("HIDDEN");
+        assertThat(hidden.path("reportStatus").asString()).isEqualTo("ACCEPTED");
+        assertThat(ok("GET", "/institutions/" + stay.institution() + "/reviews", null, null, 200)
+                .path("total").asInt()).isZero();
+        assertThat(count("SELECT rating_count FROM institution WHERE id=?", stay.institution())).isZero();
+        assertThat(count("SELECT rating_sum FROM institution WHERE id=?", stay.institution())).isZero();
+
+        var owned = ok("GET", "/institution/reviews", owner.token(), null, 200).path("items").get(0);
+        assertThat(owned.path("status").asString()).isEqualTo("HIDDEN");
+        assertThat(owned.path("hiddenReason").asString()).isEqualTo("内容与订单不符");
+
+        ok("PATCH", "/admin/reviews/" + reviewId, admin, Map.of("action", "RESTORE", "note", "复核后恢复"), 200);
+        assertThat(ok("GET", "/institutions/" + stay.institution() + "/reviews", null, null, 200)
+                .path("total").asInt()).isEqualTo(1);
+        assertThat(count("SELECT rating_count FROM institution WHERE id=?", stay.institution())).isEqualTo(1);
+        assertThat(count("SELECT rating_sum FROM institution WHERE id=?", stay.institution())).isEqualTo(5);
+
+        ok("POST", "/institution/reviews/" + reviewId + "/reports", owner.token(), Map.of("reason", "再次申请"), 201);
+        var dismissed = ok("PATCH", "/admin/reviews/" + reviewId, admin,
+                Map.of("action", "DISMISS_REPORTS", "note", "证据不足"), 200);
+        assertThat(dismissed.path("reportStatus").asString()).isEqualTo("DISMISSED");
+        assertThat(ok("GET", "/institutions/" + stay.institution() + "/reviews", null, null, 200)
+                .path("total").asInt()).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM admin_audit_log WHERE action='REVIEW_HIDDEN' AND resource_id=?", reviewId))
+                .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM admin_audit_log WHERE action='REVIEW_RESTORED' AND resource_id=?", reviewId))
+                .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM admin_audit_log WHERE action='REVIEW_REPORTS_DISMISSED' AND resource_id=?", reviewId))
+                .isEqualTo(1);
+
+        db.update("UPDATE notification_outbox SET next_attempt_at=UTC_TIMESTAMP(3) WHERE category IN ('REVIEW','REVIEW_REPLY')");
+        delivery.scan();
+        assertThat(ok("GET", "/notifications", owner.token(), null, 200).path("items").valueStream()
+                .anyMatch(entry -> entry.path("category").asString().equals("REVIEW"))).isTrue();
+        assertThat(ok("GET", "/notifications", customer.token(), null, 200).path("items").valueStream()
+                .anyMatch(entry -> entry.path("category").asString().equals("REVIEW_REPLY"))).isTrue();
+    }
+
+    @Test
     void recordsNormalDepartureAndPreventsCrossOrderMediaReuse() throws Exception {
         var stay = paidStay();
         var owner = stay.owner().token();

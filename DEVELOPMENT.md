@@ -162,7 +162,8 @@ PENDING_CONFIRMATION -> AWAITING_PAYMENT -> CONFIRMED -> CHECKED_IN -> COMPLETED
 | `refund_request` | `order_id`、申请人、申请原因、申请金额、审核状态、审核人和审核意见 |
 | `health_record` | `order_id`、记录日期、食欲/精神/排便等状态、备注、异常标记、提交机构账号 |
 | `media_file` | 关联业务类型和 ID、相对路径、文件类型、大小、上传人 |
-| `review` | `order_id` 唯一、用户、星级、评价内容、机构回复、回复时间 |
+| `review` | `order_id` 唯一、用户、星级、评价内容、展示/下架状态、下架原因与操作人、机构回复、回复时间 |
+| `review_report` | 评价、举报人、原因、处理状态、处理人、处理时间和处理说明；同一举报人同时最多一条待处理记录 |
 | `favorite` | 用户+机构唯一，防止重复收藏 |
 | `complaint` | 订单、提交人、问题分类、说明、状态、处理结论和处理人 |
 | `notification` | 接收账号、类别、标题、内容、关联业务 ID、已读状态、创建时间 |
@@ -172,7 +173,7 @@ PENDING_CONFIRMATION -> AWAITING_PAYMENT -> CONFIRMED -> CHECKED_IN -> COMPLETED
 | LangGraph4j checkpoint 存储表 | 由 MySQL checkpoint saver 管理，保存 `thread_id` 对应的图状态快照；作为工作流恢复数据，不代替聊天消息表 |
 | `admin_audit_log` | 管理员账号、操作类型、目标对象、理由、操作时间 |
 
-关键索引：订单号唯一；订单按用户/机构及状态、创建时间建立组合索引；容量表 `(service_id, stay_date)` 唯一；通知按 `(account_id, is_read, created_at)` 查询；收藏和评价使用上述唯一约束。外键和删除策略需避免订单、流水引用数据被级联删除。
+关键索引：订单号唯一；订单按用户/机构及状态、创建时间建立组合索引；容量表 `(service_id, stay_date)` 唯一；通知按 `(account_id, is_read, created_at)` 查询；收藏和评价使用上述唯一约束；举报按 `(status, created_at, id)` 查询，并保证同一举报人对同一评价同时最多一条待处理记录。外键和删除策略需避免订单、流水引用数据被级联删除。
 
 ## 6. API 约定
 
@@ -197,9 +198,11 @@ PENDING_CONFIRMATION -> AWAITING_PAYMENT -> CONFIRMED -> CHECKED_IN -> COMPLETED
 | `POST /institution/orders/{id}/check-in`、`/check-out` | 机构 | 登记入住和离店 |
 | `POST /institution/orders/{id}/health-records` | 机构 | 追加健康记录和媒体 |
 | `POST /orders/{id}/reviews` | 用户 | 对本人已完成订单评价一次 |
+| `POST /institution/reviews/{id}/reports` | 机构 | 对本人机构的可见评价提交下架申请 |
+| `GET /admin/reviews`、`PATCH /admin/reviews/{id}` | 管理员 | 筛选、下架/恢复评价或驳回举报；下架与恢复重算机构评分并写入审计 |
 | `GET /notifications`、`PATCH /notifications/{id}/read` | 登录用户 | 查看和标记本人通知 |
 | `POST /assistant/chat` | 用户 | 运行客服状态图；按意图回答寄养问题、查询本人订单状态或引导至业务/人工流程 |
-| `/admin/institutions/**`、`/admin/refunds/**`、`/admin/complaints/**` | 管理员 | 审核机构、退款和投诉仲裁 |
+| `/admin/institutions/**`、`/admin/refunds/**`、`/admin/complaints/**`、`/admin/reviews/**` | 管理员 | 审核机构、退款、投诉仲裁与评价治理 |
 | `/admin/accounts/**`、`/admin/orders/**`、`/admin/dashboard` | 管理员 | 账号管理、全平台订单查询和统计 |
 | `/admin/assistant/knowledge/**` | 管理员 | 查询、新增、编辑、启停 AI 知识条目；变更写入审计日志 |
 | `/admin/assistant/conversations`、`/admin/assistant/conversations/{id}` | 管理员 | 按时间、状态和意图筛选客服会话及查看受限消息详情 |

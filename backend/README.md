@@ -143,14 +143,18 @@ Flyway V5 增加费率、结算和机构账务表。此前完结的订单保留�
 | `GET/POST /institution/orders/{id}/health-records`、`GET /orders/{id}/health-records` | 机构录入日报，机构和订单用户可查看。新增包含 `recordDate`、`appetiteStatus`、`energyStatus`、`stoolStatus`、`abnormal`，可附 `note` 和有序 `fileIds` |
 | `POST /media`、`GET /media/{id}` | 日报照片和视频使用 `HEALTH_RECORD` 上传。支持 PNG、JPEG、WebP 与 MP4，订单用户可凭令牌获取已关联的附件。每份健康附件只能关联一条日报。浏览器播放视频时可先带令牌请求文件 |
 | `GET /notifications`、`GET /notifications/unread-count`、`PATCH /notifications/{id}/read` | 查询本人通知、未读数及标记已读。通知列表可传 `unreadOnly=true`，跳转使用 `resourceType` 和 `resourceId`，目标接口独立校验权限 |
-| `GET/POST /orders/{id}/reviews`、`GET /institutions/{id}/reviews` | 已完成订单可评价一次，提交 `stars`（1–5）和 `content`。机构公开评价列表按时间倒序分页 |
-| `GET /institution/reviews`、`PUT /institution/reviews/{id}/reply` | 查询本机构评价，提交一次 `content` 作为回复 |
+| `GET/POST /orders/{id}/reviews`、`GET /institutions/{id}/reviews` | 已完成订单可评价一次，提交 `stars`（1–5）和 `content`。机构公开评价列表只返回展示中的评价，按时间倒序分页 |
+| `GET /institution/reviews`、`PUT /institution/reviews/{id}/reply` | 查询本机构评价（含已下架），提交一次 `content` 作为回复 |
+| `POST /institution/reviews/{id}/reports` | 机构对本人机构的可见评价提交一次下架申请，提交 `reason`。已有待处理申请时返回 `409` |
+| `GET /admin/reviews`、`PATCH /admin/reviews/{id}` | 管理员按 `status`、`reported`、`institutionId`、`keyword` 分页查看评价；提交 `action`（`HIDE`、`RESTORE`、`DISMISS_REPORTS`）和 `note`。下架与恢复在同一事务重算机构评分并写入审计，下架会同时通过待处理举报 |
 | `GET /favorites`、`PUT/DELETE /favorites/{institutionId}` | 分页读取收藏、收藏和取消收藏 |
 | `GET/POST /orders/{id}/complaints`、`GET /complaints/{id}` | 用户提交 `category`、`description`，并查看本人订单的投诉及处理历史 |
 | `GET /institution/complaints`、`GET /institution/complaints/{id}`、`POST /institution/complaints/{id}/responses` | 机构查看本机构投诉并提交 `content` 作为说明 |
 | `GET /admin/complaints`、`GET/PATCH /admin/complaints/{id}`、`POST /admin/complaints/{id}/notes` | 管理员筛选、跟进和仲裁投诉。状态更新提交 `status` 和 `reason`，内部备注提交 `content` |
 
 健康报告按机构本地自然日保存，每个订单每天最多一条。已入住订单的退款审核期间仍可提交日报。退款驳回恢复入住状态；批准时传 `actualCheckoutAt`（ISO 8601 时间），保留实际使用日期并释放剩余容量。投诉的处理状态与订单、退款状态分别保存。
+
+评价默认展示，机构可申请下架，管理员处理后再决定隐藏或恢复。隐藏评价不进入公开列表，机构端仍可查看下架原因；评分总数、总分和平均分由已展示评价重算。新评价、机构回复与评价举报分别写入通知待投递任务，机构端和订单用户可从通知跳转回评价或订单。
 
 通知默认每 5 秒投递，可配置 `NOTIFICATION_DELIVERY_DELAY` 和 `NOTIFICATION_DELIVERY_ENABLED`。发送失败后按退避时间重试，收件箱对同一任务只保存一条。未绑定上传默认保留 24 小时，清理任务每 10 分钟运行，可配置 `MEDIA_UNBOUND_TTL`、`MEDIA_CLEANUP_DELAY` 与 `MEDIA_CLEANUP_ENABLED`。文件删除失败保留待清理状态以便后续重试。
 

@@ -13,10 +13,14 @@ import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.community.dto.ReviewRequests;
 import com.pawneighbors.foster.community.dto.ReviewResponse;
 import com.pawneighbors.foster.community.mapper.ReviewMapper;
+import com.pawneighbors.foster.community.mapper.ReviewReportMapper;
+import com.pawneighbors.foster.community.model.ReviewStatus;
 import com.pawneighbors.foster.institution.mapper.InstitutionMapper;
 import com.pawneighbors.foster.institution.service.InstitutionAccess;
 import com.pawneighbors.foster.institution.service.InstitutionSearchService;
+import com.pawneighbors.foster.notification.service.NotificationOutboxService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,19 +28,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewService {
     private final OrderMapper orders;
     private final ReviewMapper reviews;
+    private final ReviewReportMapper reports;
     private final InstitutionMapper institutions;
     private final InstitutionAccess access;
     private final InstitutionSearchService catalog;
     private final GeneratedIdMapper ids;
+    private final NotificationOutboxService outbox;
 
-    public ReviewService(OrderMapper orders, ReviewMapper reviews, InstitutionMapper institutions,
-                         InstitutionAccess access, InstitutionSearchService catalog, GeneratedIdMapper ids) {
+    public ReviewService(OrderMapper orders, ReviewMapper reviews, ReviewReportMapper reports,
+                         InstitutionMapper institutions, InstitutionAccess access, InstitutionSearchService catalog,
+                         GeneratedIdMapper ids, NotificationOutboxService outbox) {
         this.orders = orders;
         this.reviews = reviews;
+        this.reports = reports;
         this.institutions = institutions;
         this.access = access;
         this.catalog = catalog;
         this.ids = ids;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -46,9 +55,10 @@ public class ReviewService {
         if (order.status() != OrderStatus.COMPLETED || reviews.findOrder(orderId) != null) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }
-        reviews.insert(orderId, request.stars(), request.content());
+        reviews.insert(orderId, request.stars(), request.content().strip());
         long review = ids.lastInsertId();
         institutions.addRating(order.institutionId(), request.stars());
+        outbox.reviewReceived(review, access.ownerAccountId(order.institutionId()));
         return reviews.find(review).toResponse(true);
     }
 
@@ -69,26 +79,48 @@ public class ReviewService {
         if (review == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
-        if (reviews.reply(id, actor.id(), request.content()) != 1) {
+        if (reviews.reply(id, actor.id(), request.content().strip()) != 1) {
             throw new BusinessException(ErrorCode.STATE_CONFLICT);
         }
+        outbox.reviewReplied(id, review.customerId(), review.orderId());
+        return reviews.find(id).toResponse(true);
+    }
+
+    @Transactional
+    public ReviewResponse report(CurrentActor actor, long id, ReviewRequests.Report request) {
+        var institution = access.getOwned(actor);
+        var review = reviews.findInstitution(id, institution.id());
+        if (review == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        if (review.status() != ReviewStatus.VISIBLE) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT);
+        }
+        if (reports.findPendingId(id, actor.id()) != null) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT);
+        }
+        try {
+            reports.insert(id, actor.id(), request.reason().strip());
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessException(ErrorCode.STATE_CONFLICT);
+        }
+        long report = ids.lastInsertId();
+        outbox.reviewReported(report, id);
         return reviews.find(id).toResponse(true);
     }
 
     @Transactional(readOnly = true)
     public PageResult<ReviewResponse> listPublic(long institution, long page, long size) {
         catalog.requirePublicInstitution(institution);
-        return list(institution, page, size, false);
+        var result = reviews.listPublic(new Page<>(page, size), institution);
+        return new PageResult<>(result.getRecords().stream().map(row -> row.toResponse(false)).toList(),
+                result.getTotal(), page, size);
     }
 
     @Transactional(readOnly = true)
     public PageResult<ReviewResponse> listOwned(CurrentActor actor, long page, long size) {
-        return list(access.getOwned(actor).id(), page, size, true);
-    }
-
-    private PageResult<ReviewResponse> list(long institution, long page, long size, boolean showOrder) {
-        var result = reviews.list(new Page<>(page, size), institution);
-        return new PageResult<>(result.getRecords().stream().map(row -> row.toResponse(showOrder)).toList(),
+        var result = reviews.listOwned(new Page<>(page, size), access.getOwned(actor).id());
+        return new PageResult<>(result.getRecords().stream().map(row -> row.toResponse(true)).toList(),
                 result.getTotal(), page, size);
     }
 }

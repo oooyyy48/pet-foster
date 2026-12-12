@@ -15,4 +15,7 @@ public final class ReviewRequests {
 
     public record Reply(@NotBlank @Size(max = 2000) String content) {
     }
+
+    public record Report(@NotBlank @Size(max = 500) String reason) {
+    }
 }

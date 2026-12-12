@@ -102,4 +102,19 @@ public interface NotificationOutboxMapper {
             VALUES (#{eventKey}, #{recipient}, 'INSTITUTION_REVIEW', #{title}, #{content}, 'INSTITUTION_REVIEW', #{reviewId})
             """)
     int notifyInstitution(String eventKey, String title, String content, long reviewId, long recipient);
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
+            VALUES (#{eventKey}, #{recipient}, 'REVIEW', '收到新的寄养评价', '有新的用户评价，请及时查看并回复。',
+                    'REVIEW', #{reviewId})
+            """)
+    int notifyReview(String eventKey, long recipient, long reviewId);
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
+            SELECT #{eventKey}, id, 'REVIEW_REPORT', '收到评价举报', '有机构提交了对用户评价的举报，请核查处理。',
+                   'REVIEW', #{reviewId}
+            FROM account WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id
+            """)
+    int notifyReviewModerators(String eventKey, long reviewId);
 }

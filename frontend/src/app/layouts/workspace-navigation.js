@@ -28,6 +28,7 @@ export function adminNavigation(siteOwner) {
     ...(siteOwner ? [finance] : []),
     group('admin-support', '客服与投诉', LifeBuoy, [
       link('admin-complaints', '投诉管理', MessageSquare, ['admin-complaint']),
+      link('admin-reviews', '评价治理', Star),
       group('admin-assistant', 'AI 客服管理', Headset, [
         link('admin-assistant-knowledge', '知识库', BookOpen, ['admin-assistant-knowledge-new', 'admin-assistant-knowledge-edit']),
         link('admin-assistant-conversations', '会话摘要', MessagesSquare, ['admin-assistant-conversation']),

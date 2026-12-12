@@ -25,6 +25,11 @@ export const reviewsFor = (id, page, signal) => http.get(id ? '/institutions/' +
   params: { page }, signal, authRequired: !id,
 })
 export const replyToReview = (id, content, signal) => http.put('/institution/reviews/' + id + '/reply', { content }, { signal })
+export const reportReview = (id, reason, signal) => http.post('/institution/reviews/' + id + '/reports', { reason }, { signal })
+
+const adminReviewBase = '/admin/reviews'
+export const adminReviews = (params, signal) => http.get(adminReviewBase, { params, signal })
+export const decideAdminReview = (id, data, signal) => http.patch(adminReviewBase + '/' + id, data, { signal })
 
 const complaintPath = (role) => (role === 'customer' ? '' : '/' + role) + '/complaints'
 export const orderComplaints = (id, signal) => http.get('/orders/' + id + '/complaints', { signal })

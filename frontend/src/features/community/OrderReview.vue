@@ -38,7 +38,12 @@ function submit() {
     <h2 tabindex="-1">寄养评价</h2>
     <WriteState :error="write.error.value" :notice="write.notice.value" />
     <ReadState :pending="review.pending.value" :error="review.error.value" @retry="review.reload">
-      <ReviewContent v-if="review.data.value" :review="review.data.value" />
+      <div v-if="review.data.value">
+        <p v-if="review.data.value.status === 'HIDDEN'" class="notice" role="status">
+          该评价已被平台下架<span v-if="review.data.value.hiddenReason">：{{ review.data.value.hiddenReason }}</span>
+        </p>
+        <ReviewContent :review="review.data.value" />
+      </div>
       <form v-else class="work-form" @submit.prevent="submit">
         <fieldset class="form-reset" :disabled="write.pending.value">
           <label class="form-field compact-field">评分<select v-model="stars"><option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option></select></label>
