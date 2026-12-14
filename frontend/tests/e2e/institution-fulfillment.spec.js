@@ -7,7 +7,7 @@ const row = (id, checkOut = today) => ({
   serviceName: '猫咪独立照护', checkIn: '2026-12-03', checkOut,
 })
 
-async function start(page) {
+async function start(page, { staff = false, empty = false } = {}) {
   await page.addInitScript(() => {
     sessionStorage.setItem('paw-neighbors.session', JSON.stringify({ token: 'fulfillment-fixture', expiresAt: Date.now() + 120_000 }))
   })
@@ -15,7 +15,8 @@ async function start(page) {
   await page.route('**/api/v1/**', (route) => {
     const { pathname, searchParams } = new URL(route.request().url())
     let data = null
-    if (pathname === '/api/v1/me') data = { id: '100', role: 'INSTITUTION', nickname: '小爪照护' }
+    if (pathname === '/api/v1/me') data = { id: '100', role: 'INSTITUTION', nickname: '小爪照护',
+      ...(staff ? { institutionRole: 'STAFF', permissions: ['FULFILLMENT'] } : { institutionRole: 'MANAGER' }) }
     if (pathname === '/api/v1/institution/profile') data = { status: 'APPROVED' }
     if (pathname.endsWith('/unread-count')) data = { count: 0 }
     if (pathname.endsWith('/dashboard/fulfillment')) {
@@ -23,13 +24,15 @@ async function start(page) {
       const queue = searchParams.get('queue')
       const pageNumber = Number(searchParams.get('page'))
       const counts = { checkIns: 1, dailyRecords: 11, checkOuts: 2, awaitingConfirmation: 3, awaitingPayment: 1, overdueCheckOuts: 1 }
-      const list = queue === 'DAILY_RECORD'
+      if (empty) for (const key in counts) counts[key] = 0
+      const list = empty ? [] : queue === 'DAILY_RECORD'
         ? Array.from({ length: 11 }, (_, index) => row(index + 7))
         : queue === 'CHECK_OUT' ? [row(34, '2026-12-04'), row(35)]
           : queue === 'CHECK_IN' ? [row(1)] : []
       data = { today, timeZone: zone, generatedAt: '2026-12-05T03:15:00Z', counts, queue,
         orders: { items: list.slice((pageNumber - 1) * 10, pageNumber * 10), page: pageNumber, pageSize: 10, total: list.length } }
     }
+    if (pathname.endsWith('/institution/orders')) data = { items: [], page: 1, pageSize: 20, total: 0 }
     if (/\/institution\/orders\/\d+$/.test(pathname)) {
       const id = pathname.split('/').at(-1)
       data = { order: { ...row(Number(id)), timeZone: zone, status: 'CHECKED_IN', checkedInAt: '2026-12-04T05:00:00Z',
@@ -86,4 +89,55 @@ test('checkout shows overdue before due today; a failed refresh retains records'
   await links.first().click()
   await expect(page.getByRole('heading', { name: '预约操作' })).toBeFocused()
   await expect(page.getByRole('button', { name: '登记离店', exact: true })).toBeVisible()
+})
+
+test('task counts exclude payments and the chart opens and focuses the corresponding queue', async ({ page }, info) => {
+  await start(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/institution/dashboard?queue=CHECK_OUT&from=2026-12-01&to=2026-12-05')
+  await expect(page.getByRole('img', { name: '共 17 项待办' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /待支付预约/ })).toHaveAttribute('href', '/institution/orders?status=AWAITING_PAYMENT')
+  await expect(page.getByRole('main').getByRole('link', { name: '订单报表' })).toHaveAttribute('href', '/institution/reports?from=2026-12-01&to=2026-12-05')
+  const daily = page.getByRole('button', { name: /查看待填日报，11 项/ })
+  await daily.focus()
+  await expect(page.locator('.ring')).toContainText('65%')
+  await daily.press('Enter')
+  await expect(page).toHaveURL('/institution/dashboard?queue=DAILY_RECORD')
+  await expect(page.getByRole('link', { name: /填写日报：/ })).toHaveCount(10)
+  await expect(page.locator('#task-title')).toBeFocused()
+  await expect(page.locator('#task-title')).toBeInViewport()
+  await page.locator('h1').hover()
+  for (const width of [1440, 1024, 820, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (process.env.E2E_FULFILLMENT_SCREENSHOTS) {
+      await page.screenshot({ path: info.outputPath(`daily-${width}.png`), animations: 'disabled' })
+    }
+  }
+})
+
+test('empty dashboard supports booking search and respects staff menu permissions', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await start(page, { staff: true, empty: true })
+  await page.goto('/institution/dashboard')
+  await expect(page.getByRole('img', { name: '共 0 项待办' })).toBeVisible()
+  await expect(page.getByText('今天没有待登记入住的订单。')).toBeVisible()
+  await expect(page.getByRole('link', { name: '查看全部预约' })).toHaveAttribute('href', '/institution/orders')
+  await expect(page.getByRole('navigation', { name: '机构经营' })).toHaveCount(0)
+  if (process.env.E2E_FULFILLMENT_SCREENSHOTS) {
+    await page.screenshot({ path: info.outputPath('empty.png') })
+  }
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('dialog', { name: '搜索机构功能' })
+  await expect(search.getByRole('link', { name: /寄养预约/ })).toBeVisible()
+  await expect(search.getByRole('link', { name: /钱包|报表/ })).toHaveCount(0)
+  await search.getByRole('searchbox').fill('钱包')
+  await expect(search.getByRole('status')).toContainText('没有匹配的功能')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '搜索机构功能' })).toBeFocused()
+  const input = page.getByRole('searchbox', { name: '订单号、宠物或客户' })
+  await input.fill('  PF-34  ')
+  await input.press('Enter')
+  await expect(page).toHaveURL('/institution/orders?keyword=PF-34')
+  await expect(input).toHaveValue('PF-34')
 })

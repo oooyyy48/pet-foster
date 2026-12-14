@@ -1,0 +1,50 @@
+.workspace-content:has(.institution-profile-page, .review-page) {
+  --ink: #23372e;
+  --muted: #5e6e66;
+  --line: #dfe6df;
+  --surface: #fff;
+  --tint: #f3f6f2;
+  --paper: #f5f7f3;
+  --accent: #256447;
+  --accent-hover: #174932;
+  --accent-soft: #e7f3ea;
+  color: var(--ink);
+  background: var(--paper);
+}
+.workspace-main:has(.institution-profile-page, .review-page) { padding: clamp(1rem, 2.6vw, 2.4rem); }
+:is(.institution-profile-page, .review-page) {
+  --jump-offset: calc(var(--workspace-toolbar) + 1rem);
+  max-width: 80rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+:is(.institution-profile-page, .review-page) :is([tabindex="-1"], input, textarea, select) { scroll-margin-top: var(--jump-offset); }
+:is(.institution-profile-page, .review-page) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  border-color: #b9c9bf;
+  border-radius: 9px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+:is(.institution-profile-page, .review-page) :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus {
+  border-color: var(--accent); outline: 2px solid transparent; box-shadow: 0 0 0 3px rgb(37 100 71 / 14%);
+}
+:is(.institution-profile-page, .review-page) .button { gap: .5rem; transition: background-color .18s ease, border-color .18s ease; }
+.institution-profile-page .profile-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.institution-profile-page :is(.profile-card, .work-section, .work-section.recovery-settings) {
+  max-width: none;
+  min-width: 0;
+  padding: clamp(1rem, 1.7vw, 1.55rem);
+  margin: 0;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgb(20 46 31 / 3%);
+}
+.institution-profile-page h2 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: 1.15rem; }
+.institution-profile-page h2 svg { color: var(--accent); }
+.institution-profile-page .profile-card > :is(.profile-row, h2):first-child { margin-bottom: 1rem; }
+.institution-profile-page .form-field { font-size: .91rem; font-weight: 550; color: #405449; }
+.institution-profile-page .form-field :is(input, textarea) { font-size: .95rem; font-weight: 400; }
+.institution-profile-page input[readonly] { background: var(--tint); color: #45594e; border-color: var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  :is(.institution-profile-page, .review-page) * { transition-duration: 0s !important; }
+}

@@ -1,9 +1,10 @@
 <script setup>
+import './profile-workspace.css'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, BadgeCheck, Building2, CalendarClock, CheckCircle2, ChevronDown,
-  CircleAlert, Clock, FileCheck2, MapPin, Phone, RefreshCw, ShieldAlert, Sparkles, User,
+  CircleAlert, Clock, FileCheck2, MapPin, Phone, RefreshCw, ShieldAlert, ClipboardCheck, User,
 } from 'lucide-vue-next'
 import { useRead, useWrite } from '@/shared/composables/request'
 import { ApiError } from '@/shared/api/api-error'
@@ -12,7 +13,9 @@ import PrivateMedia from '@/shared/media/PrivateMedia.vue'
 import ReviewConfirmDialog from './ReviewConfirmDialog.vue'
 import ReviewLocations from './ReviewLocations.vue'
 import { reviewDetail, decideReview } from './api'
-import { days, reviewLabels, reviewTypeLabel, documentLabels } from './fields'
+import SectionLinks from './SectionLinks.vue'
+import WeeklyHours from './WeeklyHours.vue'
+import { reviewLabels, reviewTypeLabel, documentLabels } from './fields'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,13 +39,19 @@ const statusMeta = computed(() => ({
   REJECTED: { label: reviewLabels.REJECTED, icon: CircleAlert, tone: 'REJECTED' },
 }[data.value?.status] || { label: '审核状态', icon: Clock, tone: 'PENDING' }))
 
-const guidanceMessage = computed(() => {
-  if (!data.value) return ''
-  if (data.value.status === 'APPROVED') return '该送审批次已通过审核，对应资料已按本次快照生效。'
-  if (data.value.status === 'REJECTED') return '该送审批次已驳回，机构可参照下方审核意见修改后重新送审。'
-  if (locationChange.value) return '改址审核期间机构仍按原址营业；若存在未结束预约，平台会拦截通过，仍可驳回并写明原因。'
-  return '请逐项核对地点定位、机构信息、营业时间与资质材料，确认无误后在右侧给出审核结论。'
-})
+const sections = computed(() => [
+  ['review-location', '地点核对', MapPin],
+  ...(locationChange.value ? [] : [
+    ['review-profile', '机构资料', Building2],
+    ['review-docs', '资质材料 ' + (data.value?.documents?.length || 0), FileCheck2],
+  ]),
+  ['review-decision', '审核意见', ClipboardCheck],
+])
+
+function showSection(id) {
+  if (id === 'review-profile') snapshotOpen.value = true
+  if (id === 'review-docs') docsOpen.value = true
+}
 
 const quickNotes = computed(() => {
   if (decision.value === 'APPROVED') {
@@ -115,6 +124,7 @@ async function confirmSubmit() {
 </script>
 
 <template>
+  <div class="review-page">
   <div class="detail-topbar" data-page-enter="shell">
     <RouterLink class="back-link" :to="{ name: 'admin-institution-reviews', query: route.query }">
       <ArrowLeft :size="16" aria-hidden="true" />
@@ -183,17 +193,23 @@ async function confirmSubmit() {
         </dl>
       </div>
 
-      <p class="hero-guidance" :data-status="data.status">
-        <Sparkles :size="16" aria-hidden="true" />
-        <span>{{ guidanceMessage }}</span>
+      <p v-if="locationChange && data.status === 'PENDING'" class="hero-guidance" data-status="PENDING">
+        <CircleAlert :size="16" aria-hidden="true" />
+        <span>审核期间机构仍按原址营业。有未结束的预约时，平台会拦截通过操作，仍可驳回并写明原因。</span>
       </p>
+      <SectionLinks :items="sections" @select="showSection" />
     </header>
+    <div v-if="error" class="feedback-banner" data-tone="error" role="alert">
+      <CircleAlert :size="18" aria-hidden="true" />
+      <div><strong>刷新失败，当前显示上次读取的资料</strong><p>{{ error.message }}</p></div>
+      <button type="button" class="button button-quiet" @click="recoverReadError(error)">重试</button>
+    </div>
 
     <div class="review-workbench">
       <div class="review-evidence">
-        <ReviewLocations :key="data.id" :current="snapshot" :previous="data.previousLocation" :change="locationChange" />
+        <ReviewLocations id="review-location" tabindex="-1" :key="data.id" :current="snapshot" :previous="data.previousLocation" :change="locationChange" />
 
-        <section v-if="!locationChange" class="review-card" data-page-enter="body">
+        <section v-if="!locationChange" id="review-profile" tabindex="-1" class="review-card" data-page-enter="body">
           <button type="button" class="card-collapse-trigger" :aria-expanded="snapshotOpen" @click="snapshotOpen = !snapshotOpen">
             <span class="section-icon" aria-hidden="true"><Building2 :size="17" /></span>
             <span class="collapse-title">
@@ -203,7 +219,7 @@ async function confirmSubmit() {
             <ChevronDown class="collapse-chevron" :class="{ 'is-open': snapshotOpen }" :size="18" aria-hidden="true" />
           </button>
 
-          <div class="collapse-region" :class="{ 'is-open': snapshotOpen }">
+          <div class="collapse-region" :inert="!snapshotOpen" :class="{ 'is-open': snapshotOpen }">
             <div class="collapse-inner">
               <div class="snapshot-body">
                 <div class="snapshot-intro">
@@ -221,22 +237,13 @@ async function confirmSubmit() {
                   </div>
                 </dl>
 
-                <div class="snapshot-hours">
-                  <h3>营业时间</h3>
-                  <dl class="hours-grid">
-                    <div v-for="([key, label]) in days" :key="key" class="hours-cell"
-                      :class="{ 'is-closed': !snapshot.openingHours?.[key] || snapshot.openingHours[key] === 'CLOSED' }">
-                      <dt>{{ label }}</dt>
-                      <dd class="tabular">{{ !snapshot.openingHours?.[key] || snapshot.openingHours[key] === 'CLOSED' ? '休息' : snapshot.openingHours[key] }}</dd>
-                    </div>
-                  </dl>
-                </div>
+                <WeeklyHours :hours="snapshot.openingHours" heading="h3" />
               </div>
             </div>
           </div>
         </section>
 
-        <section v-if="!locationChange" class="review-card" data-page-enter="body">
+        <section v-if="!locationChange" id="review-docs" tabindex="-1" class="review-card" data-page-enter="body">
           <button type="button" class="card-collapse-trigger" :aria-expanded="docsOpen" @click="docsOpen = !docsOpen">
             <span class="section-icon" aria-hidden="true"><FileCheck2 :size="17" /></span>
             <span class="collapse-title">
@@ -246,7 +253,7 @@ async function confirmSubmit() {
             <ChevronDown class="collapse-chevron" :class="{ 'is-open': docsOpen }" :size="18" aria-hidden="true" />
           </button>
 
-          <div class="collapse-region" :class="{ 'is-open': docsOpen }">
+          <div class="collapse-region" :inert="!docsOpen" :class="{ 'is-open': docsOpen }">
             <div class="collapse-inner">
               <p v-if="!data.documents?.length" class="docs-empty">本次送审未附带资质材料。</p>
               <div v-else class="docs-grid">
@@ -262,7 +269,7 @@ async function confirmSubmit() {
         </section>
       </div>
 
-      <aside class="review-decision-rail" data-page-enter="body" aria-label="审核操作区">
+      <aside id="review-decision" tabindex="-1" class="review-decision-rail" data-page-enter="body" aria-label="审核操作区">
         <Transition name="feedback">
           <div v-if="saveError" class="feedback-banner" data-tone="error" role="alert">
             <CircleAlert :size="18" aria-hidden="true" />
@@ -373,9 +380,15 @@ async function confirmSubmit() {
       @confirm="confirmSubmit"
       @close="confirmOpen = false" />
   </template>
+  </div>
 </template>
 
 <style scoped>
+.review-page { max-width: 74rem; }
+.review-hero .section-links { padding: .55rem clamp(.6rem, 2vw, 1rem); border-top: 1px solid var(--line); }
+.review-page > .feedback-banner { margin-top: 1rem; }
+.review-evidence { grid-template-columns: minmax(0,1fr); }
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -430,7 +443,7 @@ async function confirmSubmit() {
 .skeleton-hero, .skeleton-panel {
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px rgb(217 207 193 / .7);
+  box-shadow: inset 0 0 0 1px var(--line);
   padding: 1.35rem;
 }
 .skeleton-hero { display: grid; gap: .75rem; }
@@ -483,7 +496,7 @@ async function confirmSubmit() {
   margin-top: 1rem;
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px rgb(217 207 193 / .82);
+  box-shadow: inset 0 0 0 1px var(--line);
   overflow: hidden;
 }
 .hero-main {
@@ -573,10 +586,7 @@ async function confirmSubmit() {
   background: #fdf4e4;
   color: #71420d;
 }
-.hero-guidance[data-status="REJECTED"] {
-  background: var(--error-soft);
-  color: var(--error);
-}
+
 .hero-guidance svg { flex: none; margin-top: .18rem; }
 
 /* —— 双栏工作台 —— */
@@ -598,7 +608,7 @@ async function confirmSubmit() {
   padding: clamp(1.05rem, 2.2vw, 1.45rem);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px rgb(217 207 193 / .82);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 /* —— 折叠卡片 —— */
@@ -644,11 +654,14 @@ async function confirmSubmit() {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+  visibility: hidden;
+  transition: grid-template-rows .28s cubic-bezier(.22, 1, .36, 1), opacity .2s ease, visibility 0s .28s;
 }
 .collapse-region.is-open {
   grid-template-rows: 1fr;
   opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 .collapse-inner {
   overflow: hidden;
@@ -661,13 +674,13 @@ async function confirmSubmit() {
   gap: 1.1rem;
   padding-top: 1rem;
   margin-top: .95rem;
-  border-top: 1px solid rgb(217 207 193 / .65);
+  border-top: 1px solid var(--line);
 }
 .snapshot-intro {
   padding: .85rem 1rem;
   border-radius: 12px;
   background: var(--paper);
-  border: 1px solid rgb(217 207 193 / .75);
+  border: 1px solid var(--line);
 }
 .snapshot-intro span {
   display: block;
@@ -683,7 +696,7 @@ async function confirmSubmit() {
 }
 .snapshot-contacts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
   gap: .7rem;
   margin: 0;
 }
@@ -691,7 +704,7 @@ async function confirmSubmit() {
   padding: .75rem .9rem;
   border-radius: 12px;
   background: var(--paper);
-  border: 1px solid rgb(217 207 193 / .7);
+  border: 1px solid var(--line);
 }
 .contact-tile dt {
   display: flex;
@@ -709,35 +722,6 @@ async function confirmSubmit() {
   overflow-wrap: anywhere;
 }
 
-.snapshot-hours h3 {
-  font-size: .95rem;
-  margin: 0 0 .55rem;
-}
-.hours-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-  gap: .5rem;
-  margin: 0;
-}
-.hours-cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  padding: .5rem .7rem;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  font-size: .86rem;
-}
-.hours-cell dt { color: var(--accent); font-weight: 700; }
-.hours-cell dd { margin: 0; color: var(--ink); font-weight: 600; }
-.hours-cell.is-closed {
-  background: var(--paper);
-  border: 1px solid rgb(217 207 193 / .65);
-}
-.hours-cell.is-closed dt { color: var(--muted); font-weight: 600; }
-.hours-cell.is-closed dd { color: var(--muted); font-weight: 500; }
-
 /* —— 资质材料 —— */
 .docs-empty {
   padding: 1rem;
@@ -752,7 +736,7 @@ async function confirmSubmit() {
   gap: .9rem;
   padding-top: 1rem;
   margin-top: .95rem;
-  border-top: 1px solid rgb(217 207 193 / .65);
+  border-top: 1px solid var(--line);
 }
 .doc-card {
   display: grid;
@@ -760,7 +744,7 @@ async function confirmSubmit() {
   padding: .85rem;
   border-radius: 12px;
   background: var(--paper);
-  border: 1px solid rgb(217 207 193 / .8);
+  border: 1px solid var(--line);
 }
 .doc-card-head {
   display: flex;
@@ -831,7 +815,7 @@ async function confirmSubmit() {
   justify-content: space-between;
   gap: .6rem;
   padding-bottom: .85rem;
-  border-bottom: 1px solid rgb(217 207 193 / .7);
+  border-bottom: 1px solid var(--line);
 }
 .decision-head h2 { font-size: 1.12rem; margin: 0; }
 

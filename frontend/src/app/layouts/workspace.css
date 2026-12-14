@@ -358,6 +358,11 @@ html:has(.workspace) { scrollbar-gutter: stable; }
   .workspace-drawer-close { inset-block-start: .625rem; }
 }
 
+@media (max-width: 440px) {
+  .workspace-header:has(.menu-trigger) .workspace-location { display: none; }
+  .workspace-header .menu-trigger { margin-inline-start: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:has(.workspace),
   .workspace,

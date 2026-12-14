@@ -1,7 +1,15 @@
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, ClipboardList, DoorOpen, LogIn, RefreshCw } from 'lucide-vue-next'
+import {
+  ArrowRight, ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleAlert, ClipboardCheck,
+  Clock3, HeartPulse, HousePlus, ListChecks, LogOut, Package, PawPrint, RefreshCw, Search, Users, Wallet,
+} from 'lucide-vue-next'
+import { canUseInstitutionRoute } from '@/app/router/institution-access'
+import { useSessionStore } from '@/features/auth/session.store'
+import cat from '@/shared/assets/intro-cat.png'
+import dog from '@/shared/assets/intro-dog.png'
+import FulfillmentBreakdown from './FulfillmentBreakdown.vue'
 import { useRead } from '@/shared/composables/request'
 import { formatTime } from '@/shared/lib/fields'
 import PageLinks from '@/shared/ui/PageLinks.vue'
@@ -11,17 +19,22 @@ import { fulfillmentLocation, fulfillmentQuery, fulfillmentQueues } from './fulf
 
 const route = useRoute()
 const router = useRouter()
-const icons = { ACCEPT: ClipboardList, CHECK_IN: LogIn, DAILY_RECORD: ClipboardList, CHECK_OUT: DoorOpen }
+const session = useSessionStore()
+const icons = { ACCEPT: ClipboardCheck, CHECK_IN: HousePlus, DAILY_RECORD: HeartPulse, CHECK_OUT: LogOut }
 const query = computed(() => fulfillmentQuery(route.query))
 const selected = computed(() => fulfillmentQueues.find((item) => item.key === query.value.queue))
 const request = useRead(query, getInstitutionFulfillment, { keepDataOnReload: true, keepDataOnChange: true })
 const snapshot = request.data
 const orders = computed(() => request.dataSource.value === query.value ? snapshot.value?.orders : null)
+const priorityTask = computed(() => {
+  const counts = snapshot.value?.counts
+  if (!counts) return null
+  return counts.overdueCheckOuts > 0 ? 'CHECK_OUT'
+    : fulfillmentQueues.find(item => counts[item.count] > 0)?.key
+})
 const automaticQueue = computed(() => {
   if (!orders.value || route.query.queue || query.value.page !== 1) return null
-  const counts = snapshot.value.counts
-  const next = counts.overdueCheckOuts > 0 ? 'CHECK_OUT'
-    : fulfillmentQueues.find(item => counts[item.count] > 0)?.key || 'CHECK_IN'
+  const next = priorityTask.value || 'CHECK_IN'
   return next === selected.value.key ? null : next
 })
 
@@ -48,118 +61,157 @@ function detailLocation(item) {
   return { name: 'institution-order', params: { id: item.id }, hash: selected.value.hash,
     query: { fulfillment: selected.value.key, taskPage: query.value.page > 1 ? query.value.page : undefined } }
 }
+
+const keyword = ref('')
+function searchBookings() {
+  router.push({ name: 'institution-orders', query: { keyword: keyword.value.trim() || undefined } })
+}
+
+const shortcuts = computed(() => [
+  { name: 'institution-services', label: '寄养套餐', icon: Package },
+  { name: 'institution-customers', label: '机构客户', icon: Users },
+  { name: 'institution-reports', label: '订单报表', icon: ChartNoAxesCombined, query: reportQuery.value },
+  { name: 'institution-wallet', label: '机构钱包', icon: Wallet },
+].filter(item => canUseInstitutionRoute(session.account, item.name)))
+
+const businessDate = computed(() => snapshot.value && new Intl.DateTimeFormat('zh-CN', {
+  dateStyle: 'full', timeZone: 'UTC',
+}).format(new Date(snapshot.value.today + 'T00:00:00Z')))
+const updatedAt = computed(() => snapshot.value && new Intl.DateTimeFormat('zh-CN', {
+  timeStyle: 'medium', timeZone: snapshot.value.timeZone,
+}).format(new Date(snapshot.value.generatedAt)))
+
+const nextTask = computed(() => fulfillmentQueues.find(item =>
+  item.key !== selected.value.key && item.key === priorityTask.value))
+const loadingList = computed(() => !!automaticQueue.value || (!orders.value && request.pending.value))
+const taskTitle = ref(null)
+async function showQueue(queue) {
+  await router.push(fulfillmentLocation(queue))
+  await nextTick()
+  if (!taskTitle.value) return
+  taskTitle.value.focus({ preventScroll: true })
+  taskTitle.value.scrollIntoView({ block: 'nearest' })
+}
 </script>
 
 <template>
   <div class="fulfillment" :data-page-enter-state="snapshot ? 'ready' : request.pending.value ? 'pending' : 'settled'">
-    <header class="page-heading fulfillment-heading" data-page-enter="shell">
+    <header class="desk-heading" data-page-enter="shell">
       <div>
         <h1>机构工作台</h1>
-        <p>查看今天要照护的宠物，直接进入对应预约办理。</p>
+        <p class="desk-date">
+          <CalendarDays :size="15" aria-hidden="true" />
+          <time v-if="snapshot" :datetime="snapshot.today">{{ businessDate }}</time>
+          <span v-else>今日履约</span>
+          <span v-if="snapshot">{{ snapshot.timeZone }}</span>
+        </p>
+      </div>
+      <div class="desk-sync">
+        <span v-if="snapshot" role="status" :class="{ stale: request.error.value }">
+          {{ request.error.value ? '上次更新' : request.pending.value ? '更新中' : '已更新' }}
+          <time :datetime="snapshot.generatedAt" :title="formatTime(snapshot.generatedAt, snapshot.timeZone)">{{ updatedAt }}</time>
+        </span>
+        <button type="button" class="button button-quiet" :disabled="request.pending.value" @click="request.reload()">
+          <RefreshCw :size="16" aria-hidden="true" />刷新待办
+        </button>
       </div>
     </header>
 
-    <section class="fulfillment-desk" aria-labelledby="today-fulfillment">
-      <div class="page-heading fulfillment-meta" data-page-enter="shell">
-        <div>
-          <h2 id="today-fulfillment">今日履约</h2>
-          <p v-if="snapshot"><time :datetime="snapshot.today">{{ snapshot.today }}</time> · {{ snapshot.timeZone }}</p>
-        </div>
-        <button type="button" class="button button-quiet fulfillment-refresh" :disabled="request.pending.value" @click="request.reload()">
-          <RefreshCw :size="16" aria-hidden="true" /> 刷新待办
-        </button>
-      </div>
-      <nav class="fulfillment-queues" aria-label="履约队列" data-page-enter="shell">
-        <RouterLink v-for="item in fulfillmentQueues" :key="item.key" :to="fulfillmentLocation(item.key)"
-          :aria-current="selected.key === item.key ? 'true' : null" :class="{ 'is-current': selected.key === item.key }">
-          <component :is="icons[item.key]" :size="19" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-          <strong v-if="snapshot">{{ snapshot.counts[item.count] }}</strong>
-          <small v-if="item.key === 'CHECK_OUT' && snapshot?.counts.overdueCheckOuts" class="fulfillment-overdue">
+    <nav class="fulfillment-queues" aria-label="履约队列" data-page-enter="shell">
+      <RouterLink v-for="item in fulfillmentQueues" :key="item.key" :to="fulfillmentLocation(item.key)"
+        :data-queue="item.key" :aria-current="selected.key === item.key ? 'true' : null">
+        <span class="queue-title">
+          <span class="queue-icon"><component :is="icons[item.key]" :size="19" aria-hidden="true" /></span>
+          {{ item.label }}
+          <ArrowUpRight class="queue-arrow" :size="17" aria-hidden="true" />
+        </span>
+        <span class="queue-value">
+          <strong>{{ snapshot?.counts[item.count] ?? '—' }}</strong>
+          <small v-if="item.key === 'CHECK_OUT' && snapshot?.counts.overdueCheckOuts" class="overdue">
             {{ snapshot.counts.overdueCheckOuts }} 笔逾期
           </small>
-        </RouterLink>
-      </nav>
-      <div class="fulfillment-list" :aria-busy="request.pending.value">
-        <h3>{{ selected.label }}</h3>
-        <p class="fulfillment-description">{{ selected.description }}</p>
-        <p v-if="snapshot && request.error.value && orders" class="fulfillment-note" role="alert">刷新失败，暂显示上次读取的订单。</p>
-        <ReadState v-if="!orders" :pending="request.pending.value" :error="request.error.value" @retry="request.reload" />
+        </span>
+        <PawPrint class="queue-mark" :size="88" aria-hidden="true" />
+      </RouterLink>
+    </nav>
+
+    <div class="desk-content">
+      <section class="desk-panel fulfillment-list" aria-labelledby="task-title" :aria-busy="request.pending.value">
+        <div class="task-head" data-page-enter="shell">
+          <h2 id="task-title" ref="taskTitle" tabindex="-1">
+            <ListChecks :size="21" aria-hidden="true" />今日履约
+            <span>{{ selected.label }}</span>
+          </h2>
+          <form class="booking-search" role="search" aria-label="搜索全部预约" @submit.prevent="searchBookings">
+            <input v-model="keyword" type="search" maxlength="80" aria-label="订单号、宠物或客户"
+              placeholder="搜订单号、宠物或客户" enterkeyhint="search" />
+            <button type="submit" aria-label="搜索全部预约" title="搜索全部预约">
+              <Search :size="17" aria-hidden="true" />
+            </button>
+          </form>
+          <p>{{ selected.description }}</p>
+        </div>
+        <p v-if="snapshot && request.error.value && orders" class="desk-note" role="alert">
+          <CircleAlert :size="16" aria-hidden="true" />刷新失败，暂显示上次读取的订单。
+        </p>
+        <div v-if="loadingList" class="task-loading" role="status" aria-label="正在读取待办">
+          <span v-for="index in 3" :key="index" aria-hidden="true"></span>
+        </div>
+        <ReadState v-else-if="!orders" :error="request.error.value" @retry="request.reload" />
         <template v-else>
-          <p v-if="!orders.items.length" class="fulfillment-empty">{{ selected.empty }}</p>
+          <div v-if="!orders.items.length" class="task-empty">
+            <div aria-hidden="true"><img :src="dog" alt="" /><img :src="cat" alt="" /></div>
+            <strong role="status">{{ selected.empty }}</strong>
+            <RouterLink v-if="nextTask" :to="fulfillmentLocation(nextTask.key)">
+              去{{ nextTask.action }} <ArrowRight :size="16" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink v-else :to="{ name: 'institution-orders' }">
+              查看全部预约 <ArrowRight :size="16" aria-hidden="true" />
+            </RouterLink>
+          </div>
           <ul v-else class="plain-list fulfillment-rows">
-            <li v-for="item in orders.items" :key="item.id" :data-page-enter="automaticQueue ? null : 'row'">
-              <div class="fulfillment-order">
-                <strong>{{ item.petName }}</strong><span>{{ item.serviceName }}</span>
-                <p>{{ item.orderNo }} · {{ item.checkIn }} 至 {{ item.checkOut }}</p>
-                <p v-if="selected.key === 'ACCEPT' && item.confirmationDeadlineAt">接单截止 {{ formatTime(item.confirmationDeadlineAt, snapshot.timeZone) }}</p>
+            <li v-for="item in orders.items" :key="item.id" data-page-enter="row">
+              <div class="task-pet">
+                <span class="pet-icon"><PawPrint :size="19" aria-hidden="true" /></span>
+                <div>
+                  <strong>{{ item.petName }}</strong>
+                  <span>{{ item.serviceName }}</span>
+                  <p>{{ item.orderNo }}</p>
+                </div>
               </div>
-              <div class="fulfillment-action">
-                <span v-if="selected.key === 'CHECK_OUT' && item.checkOut < snapshot.today" class="fulfillment-overdue">离店逾期</span>
-                <RouterLink :to="detailLocation(item)" :aria-label="`${selected.action}：${item.petName}，${item.orderNo}`">
-                  {{ selected.action }} <ArrowRight :size="16" aria-hidden="true" />
-                </RouterLink>
+              <div class="task-stay">
+                <p><time :datetime="item.checkIn">{{ item.checkIn }}</time> 至 <time :datetime="item.checkOut">{{ item.checkOut }}</time></p>
+                <span v-if="selected.key === 'ACCEPT' && item.confirmationDeadlineAt" class="deadline">
+                  <Clock3 :size="13" aria-hidden="true" />接单截止 {{ formatTime(item.confirmationDeadlineAt, snapshot.timeZone) }}
+                </span>
+                <span v-else-if="selected.key === 'CHECK_OUT' && item.checkOut < snapshot.today" class="overdue">
+                  <CircleAlert :size="13" aria-hidden="true" />离店逾期
+                </span>
               </div>
+              <RouterLink class="task-action" :to="detailLocation(item)" :aria-label="`${selected.action}：${item.petName}，${item.orderNo}`">
+                {{ selected.action }} <ArrowRight :size="15" aria-hidden="true" />
+              </RouterLink>
             </li>
           </ul>
           <PageLinks :result="orders" :to-page="page => fulfillmentLocation(selected.key, page)" />
         </template>
-      </div>
-    </section>
+      </section>
 
-    <section v-if="snapshot" class="fulfillment-bookings" aria-labelledby="fulfillment-bookings" data-page-enter="body">
-      <h2 id="fulfillment-bookings">预约进度</h2>
-      <nav class="actions" aria-label="预约状态">
-        <RouterLink class="button button-quiet" :to="{ name: 'institution-orders', query: { status: 'AWAITING_PAYMENT' } }">
-          待支付预约 · {{ snapshot.counts.awaitingPayment }}
-        </RouterLink>
-      </nav>
-      <p>上次更新：{{ formatTime(snapshot.generatedAt, snapshot.timeZone) }}</p>
-    </section>
-    <nav class="actions fulfillment-bookings" aria-label="机构经营">
-      <RouterLink class="button button-quiet" :to="{ name: 'institution-reports', query: reportQuery }">订单报表</RouterLink>
-      <RouterLink class="button button-quiet" :to="{ name: 'institution-wallet' }">机构钱包</RouterLink>
-    </nav>
+      <aside class="desk-aside" aria-label="待办统计与快捷操作">
+        <FulfillmentBreakdown :counts="snapshot?.counts" :selected="selected.key"
+          :data-page-enter="snapshot ? 'body' : null" @select="showQueue" />
+        <nav v-if="shortcuts.length" class="desk-panel shortcuts" aria-label="机构经营">
+          <h2>常用功能</h2>
+          <div>
+            <RouterLink v-for="item in shortcuts" :key="item.name" :to="{ name: item.name, query: item.query }">
+              <component :is="item.icon" :size="17" aria-hidden="true" />{{ item.label }}
+              <ChevronRight :size="14" aria-hidden="true" />
+            </RouterLink>
+          </div>
+        </nav>
+      </aside>
+    </div>
   </div>
 </template>
 
-<style scoped>
-.fulfillment { max-width: 66rem; }
-.fulfillment-heading { margin-bottom: 1.65rem; }
-.fulfillment-desk { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.fulfillment-meta, .fulfillment-list { padding: 1.15rem 1.4rem; }
-.fulfillment-meta p, .fulfillment-bookings p { font-size: .86rem; font-variant-numeric: tabular-nums; }
-.fulfillment-refresh, .fulfillment-action a { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
-.fulfillment-queues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; padding: 0 1.4rem; border-bottom: 1px solid var(--line); }
-.fulfillment-queues a { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; min-width: 0; padding: .65rem .8rem;
-  border-bottom: 3px solid transparent; text-decoration: none; font-weight: 650; }
-.fulfillment-queues a:hover { background: var(--tint); }
-.fulfillment-queues a.is-current { background: var(--accent-soft); border-bottom-color: var(--accent); color: var(--accent); }
-.fulfillment-queues strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-.fulfillment-queues small { flex-basis: 100%; }
-@media (max-width: 600px) { .fulfillment-queues { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.fulfillment-list h3 { margin: 0; font-size: 1.1rem; }
-.fulfillment-description, .fulfillment-order p { font-size: .86rem; }
-.fulfillment-rows { margin: .75rem 0 0; padding: 0; }
-.fulfillment-rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: .4rem 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
-.fulfillment-rows li:last-child { border-bottom: 0; }
-.fulfillment-order { min-width: 0; overflow-wrap: anywhere; }
-.fulfillment-order > span { display: inline-block; margin-inline-start: .65rem; color: var(--muted); font-size: .85rem; }
-.fulfillment-order p { font-variant-numeric: tabular-nums; }
-.fulfillment-action { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.fulfillment-action a { min-height: 2.65rem; color: var(--accent); font-weight: 650; }
-.fulfillment-overdue, .fulfillment-note { color: var(--error); font-size: .86rem; }
-.fulfillment-note, .fulfillment-empty { margin-top: .75rem; }
-.fulfillment-empty { border-top: 1px solid var(--line); padding: 1.05rem 0 .4rem; }
-.fulfillment-bookings { margin-top: 1.65rem; }
-.fulfillment-bookings nav { margin-block: .6rem; }
-@media (max-width: 600px) {
-  .fulfillment-meta, .fulfillment-list { padding-inline: .85rem; }
-  .fulfillment-queues { padding-inline: .6rem; gap: .2rem; }
-  .fulfillment-queues a { padding-inline: .42rem; gap: .25rem; font-size: .85rem; justify-content: center; }
-  .fulfillment-queues svg { display: none; }
-  .fulfillment-queues strong { margin: 0; }
-  .fulfillment-rows li { align-items: start; flex-direction: column; gap: .05rem; }
-}
-</style>
+<style scoped src="./institution-fulfillment.css"></style>

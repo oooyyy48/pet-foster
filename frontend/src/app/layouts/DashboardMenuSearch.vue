@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ArrowUpRight, Search, SearchX, X } from 'lucide-vue-next'
 
-const props = defineProps({ menu: { type: Array, required: true }, disabled: Boolean })
+const props = defineProps({ menu: { type: Array, required: true }, disabled: Boolean, institution: Boolean })
+const label = computed(() => props.institution ? '搜索机构功能' : '搜索管理功能')
 const trigger = ref(null)
 const dialog = ref(null)
 const input = ref(null)
@@ -40,14 +41,15 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
 </script>
 
 <template>
-  <button ref="trigger" type="button" class="menu-trigger" aria-label="搜索管理功能" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" @click="open">
-    <Search :size="17" aria-hidden="true" /><span>搜索管理功能</span><kbd>Ctrl K</kbd>
+  <button ref="trigger" type="button" class="menu-trigger" :aria-label="label" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" @click="open">
+    <Search :size="17" aria-hidden="true" /><span>{{ label }}</span><kbd>Ctrl K</kbd>
   </button>
-  <dialog ref="dialog" aria-label="搜索管理功能" @click.self="dialog.close()" @keydown.esc.prevent.stop="dialog.close()"
+  <dialog ref="dialog" :aria-label="label" @click.self="dialog.close()" @keydown.esc.prevent.stop="dialog.close()"
     @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)">
     <div class="search-box">
       <Search :size="20" aria-hidden="true" />
-      <input ref="input" v-model="keyword" type="search" aria-label="功能名称" placeholder="搜索订单、机构、投诉等功能"
+      <input ref="input" v-model="keyword" type="search" aria-label="功能名称"
+        :placeholder="institution ? '输入功能名称，如寄养预约' : '搜索订单、机构、投诉等功能'"
         @keydown.enter="!$event.isComposing && results.querySelector('a')?.click()" />
       <button type="button" aria-label="关闭搜索" @click="dialog.close()"><X :size="18" aria-hidden="true" /></button>
     </div>

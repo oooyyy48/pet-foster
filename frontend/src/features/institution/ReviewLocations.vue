@@ -167,6 +167,7 @@ async function lookup({ label, location }) {
   transform: translateY(-6px);
 }
 
+.review-card { container-type: inline-size; }
 .location-comparison {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -290,7 +291,7 @@ async function lookup({ label, location }) {
 @keyframes spin { to { rotate: 360deg; } }
 @keyframes lookup-fade { from { opacity: 0; transform: translateY(-4px); } }
 
-@media (max-width: 720px) {
+@container (max-width: 34rem) {
   .location-comparison { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

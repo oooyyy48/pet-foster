@@ -215,7 +215,8 @@ function signOut() {
           </template>
           <span class="workspace-location-current" :title="pageLabel">{{ pageLabel || title }}</span>
         </div>
-        <DashboardMenuSearch v-if="route.name === 'admin-dashboard'" :menu="menu" :disabled="drawerOpen" />
+        <DashboardMenuSearch v-if="['admin-dashboard', 'institution-dashboard', 'institution-profile', 'admin-institution-review', 'admin-institution-reviews'].includes(route.name)"
+          :menu="menu" :disabled="drawerOpen" :institution="workspaceKey === 'institution'" />
         <span class="workspace-identity" :title="session.account?.nickname || session.account?.phone">{{ session.account?.nickname || session.account?.phone }}</span>
         <span v-if="identityRole" class="workspace-role-tag">{{ identityRole }}</span>
         <RouterLink v-if="session.account && showInbox" class="button button-quiet workspace-inbox" :to="{ name: inbox }" title="通知">

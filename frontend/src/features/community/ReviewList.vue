@@ -1,4 +1,5 @@
 <script setup>
+import { MessageSquareText } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { pageNumber } from '@/shared/lib/fields'
@@ -19,7 +20,7 @@ const toPage = (reviewPage) => ({ query: { ...route.query, reviewPage }, hash: '
   <section id="institution-reviews" class="work-section" tabindex="-1">
     <h2 tabindex="-1">寄养评价</h2>
     <ReadState :pending="reviews.pending.value" :error="reviews.error.value" @retry="reviews.reload">
-      <p v-if="!reviews.data.value?.items.length">暂无寄养评价。</p>
+      <p v-if="!reviews.data.value?.items.length" class="empty"><MessageSquareText :size="27" aria-hidden="true" />暂无寄养评价。</p>
       <ul v-else class="records plain-list">
         <li v-for="review in reviews.data.value.items" :key="review.id">
           <ReviewContent :review="review" />
@@ -29,3 +30,9 @@ const toPage = (reviewPage) => ({ query: { ...route.query, reviewPage }, hash: '
     </ReadState>
   </section>
 </template>
+
+<style scoped>
+.empty { display: grid; justify-items: center; gap: .55rem; padding: 1.5rem 0; }
+.records { margin-bottom: 0; }
+.records > li:last-child { border-bottom: 0; padding-bottom: 0; }
+</style>
