@@ -18,12 +18,15 @@ export async function listAllFavorites(signal) {
   return { items, total, truncated: items.length < total }
 }
 
+export const customerReviews = (params, signal) => http.get('/orders/reviews', { params, signal })
 const reviewPath = (id) => '/orders/' + id + '/reviews'
 export const orderReview = (id, signal) => http.get(reviewPath(id), { signal })
 export const createReview = (id, data, signal) => http.post(reviewPath(id), data, { signal })
-export const reviewsFor = (id, page, signal) => http.get(id ? '/institutions/' + id + '/reviews' : '/institution/reviews', {
-  params: { page }, signal, authRequired: !id,
+export const publicReviews = (id, page, signal) => http.get('/institutions/' + id + '/reviews', {
+  params: { page }, signal, authRequired: false,
 })
+export const institutionReviews = (params, signal) => http.get('/institution/reviews', { params, signal })
+export const reviewSummary = (admin, signal) => http.get((admin ? '/admin' : '/institution') + '/reviews/summary', { signal })
 export const replyToReview = (id, content, signal) => http.put('/institution/reviews/' + id + '/reply', { content }, { signal })
 export const reportReview = (id, reason, signal) => http.post('/institution/reviews/' + id + '/reports', { reason }, { signal })
 

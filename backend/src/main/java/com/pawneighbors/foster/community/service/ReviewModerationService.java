@@ -7,6 +7,7 @@ import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.community.dto.AdminReviewResponse;
+import com.pawneighbors.foster.community.dto.ReviewSummary;
 import com.pawneighbors.foster.community.dto.ReviewModerationRequests;
 import com.pawneighbors.foster.community.mapper.ReviewModerationMapper;
 import com.pawneighbors.foster.community.mapper.ReviewReportMapper;
@@ -34,6 +35,12 @@ public class ReviewModerationService {
         this.institutions = institutions;
         this.audit = audit;
         this.json = json;
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewSummary summary(CurrentActor actor) {
+        actor.requireRole(AccountRole.ADMIN);
+        return reviews.summary();
     }
 
     @Transactional(readOnly = true)

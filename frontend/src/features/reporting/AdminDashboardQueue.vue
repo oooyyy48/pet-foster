@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ArrowUpRight, ChevronDown, ClipboardCheck, MessageSquare, RotateCcw } from 'lucide-vue-next'
+import { ArrowUpRight, ChevronDown, CircleCheck, ClipboardCheck, MessageSquare, RotateCcw, TriangleAlert } from 'lucide-vue-next'
 import { complaintCategories, complaintStatuses } from '@/features/community/complaint-status'
 import { exceptions } from '@/features/orders/exceptions'
 import { formatTime } from '@/shared/lib/fields'
@@ -42,26 +42,22 @@ function previewLabel(queue, item) {
 <template>
   <section class="admin-dash-queue" aria-labelledby="dash-queue-title">
     <header class="admin-dash-section-head" data-page-enter="shell">
-      <div>
-        <h2 id="dash-queue-title">当前待办</h2>
-        <p>当前积压，不随下方日期范围变化。</p>
-      </div>
-      <p v-if="snapshot" class="admin-dash-as-of">
-        更新于 <time :datetime="snapshot.generatedAt">{{ formatTime(snapshot.generatedAt, snapshot.timeZone) }}</time>
-      </p>
+      <h2 id="dash-queue-title">当前待办</h2>
+      <p>全平台 · 不受日期和机构筛选影响</p>
+      <p v-if="snapshot" class="admin-dash-as-of">更新于 <time :datetime="snapshot.generatedAt">{{ formatTime(snapshot.generatedAt, snapshot.timeZone) }}</time></p>
     </header>
     <template v-if="overview">
       <div v-if="error" class="admin-dash-notice">
         <p role="status">待办刷新失败，仍显示上次成功读取的数据。</p>
         <button class="button button-quiet" type="button" @click="$emit('retry')">重试待办</button>
       </div>
-      <p v-if="queuesEmpty && counts && !exceptionsPresent" class="admin-dash-empty">当前没有待处理事项。</p>
-      <p v-else-if="queuesEmpty" class="admin-dash-empty">当前没有待审机构、待审退款或未结投诉。</p>
+      <p v-if="queuesEmpty && counts && !exceptionsPresent" class="admin-dash-empty" role="status"><CircleCheck :size="17" aria-hidden="true" />当前没有待处理事项。</p>
+      <p v-else-if="queuesEmpty" class="admin-dash-empty" role="status"><CircleCheck :size="17" aria-hidden="true" />当前没有待审机构、待审退款或未结投诉。</p>
       <ul class="admin-dash-queue-list">
         <li v-for="queue in queues" :key="queue.key" data-page-enter="row">
           <RouterLink :to="{ name: queue.route, query: queue.query }" class="admin-dash-queue-link"
             :class="{ 'has-backlog': overview[queue.key] > 0 }">
-            <component :is="queue.icon" class="admin-dash-queue-icon" :size="18" aria-hidden="true" />
+            <component :is="queue.icon" class="admin-dash-queue-icon" :size="22" aria-hidden="true" />
             <span>{{ queue.label }}</span>
             <strong>{{ overview[queue.key] }}</strong>
             <span class="admin-dash-queue-action">{{ queue.action }} <ArrowUpRight :size="14" aria-hidden="true" /></span>
@@ -94,7 +90,7 @@ function previewLabel(queue, item) {
       </details>
 
       <div class="admin-dash-exceptions">
-        <h3>异常订单</h3>
+        <h3><TriangleAlert :size="16" aria-hidden="true" />异常订单</h3>
         <ul class="admin-dash-exception-list">
           <li v-for="(label, exception) in exceptions" :key="exception">
             <RouterLink :to="{ name: 'admin-orders', query: { exception } }"

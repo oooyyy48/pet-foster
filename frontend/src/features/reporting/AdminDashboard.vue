@@ -1,6 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, reactive, ref, watch } from 'vue'
-import { ArrowUpRight, ChevronDown, Download, RefreshCw } from 'lucide-vue-next'
+import { ArrowLeftRight, ArrowUpRight, ChartColumn, ChartNoAxesCombined, ChevronDown, CircleCheck, Download, RefreshCw, ScanLine, Users } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session.store'
 import { useRead, useWrite } from '@/shared/composables/request'
@@ -47,6 +47,8 @@ const checks = {
   missingRefunds: '退款流水缺失或不符', settlementAmounts: '结算金额不符', missingSettlements: '应结算但无记录',
   overdueConfirmations: '超期待接单', queuedNotifications: '通知待投递', retriedNotifications: '通知重试中',
 }
+const flaggedChecks = computed(() => Object.keys(checks).filter(key => reconciliation.data.value?.[key] > 0).length)
+const number = new Intl.NumberFormat('zh-CN')
 const trend = useRead(filter, (value, signal) => getPlatformReport(value, signal), { keepDataOnReload: true, keepDataOnChange: true })
 const overview = computed(() => snapshot.data.value?.overview)
 const report = trend.data
@@ -160,7 +162,7 @@ function downloadCsv() {
   <div class="admin-dash" :data-page-enter-state="overview ? 'ready' : snapshot.pending.value ? 'pending' : 'settled'">
     <header class="admin-dash-heading" data-page-enter="shell">
       <h1>管理看板</h1>
-      <button type="button" class="button button-quiet admin-dash-refresh"
+      <button type="button" class="button button-primary admin-dash-refresh"
         :aria-disabled="refreshing" @click="refresh">
         <RefreshCw :size="16" aria-hidden="true" /> {{ refreshing ? '刷新中…' : '刷新数据' }}
       </button>
@@ -169,26 +171,13 @@ function downloadCsv() {
     <AdminDashboardQueue :snapshot="snapshot.data.value" :pending="snapshot.pending.value"
       :error="snapshot.error.value" @retry="snapshot.reload" />
 
-    <details class="work-section">
-      <summary>预约对账与投递状态</summary>
-      <ReadState :pending="reconciliation.pending.value" :error="reconciliation.error.value" @retry="reconciliation.reload">
-        <dl v-if="reconciliation.data.value" class="data-list">
-          <template v-for="(label, key) in checks" :key="key">
-            <dt>{{ label }}</dt><dd :class="{ 'field-error': reconciliation.data.value[key] > 0 }">{{ reconciliation.data.value[key] }}</dd>
-          </template>
-          <dt>最早待投递通知</dt>
-          <dd>{{ reconciliation.data.value.oldestQueuedNotificationSeconds == null ? '无积压' : reconciliation.data.value.oldestQueuedNotificationSeconds + ' 秒前' }}</dd>
-        </dl>
-      </ReadState>
-    </details>
-
     <section class="admin-dash-trend" aria-labelledby="dash-trend-title">
       <header class="admin-dash-section-head" data-page-enter="shell">
-        <h2 id="dash-trend-title">区间趋势</h2>
+        <h2 id="dash-trend-title"><ChartNoAxesCombined :size="19" aria-hidden="true" />区间趋势</h2>
         <div class="admin-dash-controls" role="group" aria-label="统计区间">
           <button type="button" :aria-pressed="filter.days === 7" @click="selectPreset(7)">最近 7 日</button>
           <button type="button" :aria-pressed="filter.days === 30" @click="selectPreset(30)">最近 30 日</button>
-          <button type="button" aria-controls="dash-range" :aria-expanded="customOpen" @click="toggleCustom">自定义</button>
+          <button type="button" :aria-pressed="!filter.days" aria-controls="dash-range" :aria-expanded="customOpen" @click="toggleCustom">自定义</button>
         </div>
       </header>
       <div class="admin-dash-analytics-tools" data-page-enter="shell">
@@ -196,7 +185,7 @@ function downloadCsv() {
           @select="updateScope" />
         <div class="admin-dash-analytics-actions">
           <button type="button" class="button button-quiet admin-dash-compare" :aria-pressed="!!filter.compare"
-            @click="toggleComparison">对比上一等长区间</button>
+            @click="toggleComparison"><ArrowLeftRight :size="15" aria-hidden="true" />对比上一等长区间</button>
           <button v-if="session.account?.siteOwner" type="button" class="button button-quiet" :disabled="!report || staleFilter || trend.pending.value || download.pending.value"
             @click="downloadCsv"><Download :size="16" aria-hidden="true" /> {{ download.pending.value ? '导出中…' : '导出 CSV' }}</button>
         </div>
@@ -212,13 +201,15 @@ function downloadCsv() {
       <WriteState :error="download.error.value" />
 
       <template v-if="report">
-        <p class="admin-dash-period">{{ report.from }} 至 {{ report.to }}（含首尾） · {{ report.timeZone }}
-          <span v-if="includesToday"> · 今日数据未满一日</span>
-        </p>
+        <div class="admin-dash-meta">
+          <p class="admin-dash-period">{{ report.from }} 至 {{ report.to }}（含首尾） · {{ report.timeZone }}
+            <span v-if="includesToday"> · 今日数据未满一日</span>
+          </p>
+          <p class="admin-dash-as-of">
+            统计生成于 <time :datetime="report.generatedAt">{{ formatTime(report.generatedAt, report.timeZone) }}</time>
+          </p>
+        </div>
         <p v-if="trend.pending.value" class="admin-dash-context" role="status">正在更新趋势，暂显示上次统计。</p>
-        <p class="admin-dash-as-of">
-          统计生成于 <time :datetime="report.generatedAt">{{ formatTime(report.generatedAt, report.timeZone) }}</time>
-        </p>
         <div v-if="trend.error.value" class="admin-dash-notice">
           <p role="status">趋势刷新失败，仍显示上次成功读取的数据。</p>
           <button class="button button-quiet" type="button" @click="trend.reload">重试趋势</button>
@@ -229,13 +220,13 @@ function downloadCsv() {
             <button type="button" :aria-pressed="!monetary" @click="monetary = false">订单趋势</button>
             <button type="button" :aria-pressed="monetary" @click="monetary = true">模拟账务趋势</button>
           </div>
+          <dl class="admin-dash-summary">
+            <div v-for="[key, label] in summary" :key="key">
+              <dt>{{ label }}</dt>
+              <dd><MoneyAmount v-if="monetary" :value="report.totals[key]" /><template v-else>{{ number.format(report.totals[key]) }}</template></dd>
+            </div>
+          </dl>
         </div>
-        <dl class="admin-dash-summary">
-          <div v-for="[key, label] in summary" :key="key">
-            <dt>{{ label }}</dt>
-            <dd><MoneyAmount v-if="monetary" :value="report.totals[key]" /><template v-else>{{ report.totals[key] }}</template></dd>
-          </div>
-        </dl>
         <section v-if="trend.dataSource.value?.compare" class="admin-dash-comparison" aria-labelledby="dash-comparison-title">
           <h3 id="dash-comparison-title">等长区间对比</h3>
           <template v-if="report.comparison">
@@ -257,9 +248,11 @@ function downloadCsv() {
         </section>
         <ReportChart v-if="hasChartData" :days="report.days" :monetary="monetary" platform
           @event-point="(date, metric) => !staleFilter && drilldown?.show(date, metric)" />
-        <p v-else class="admin-dash-empty admin-dash-chart-empty">
-          {{ monetary ? '所选区间没有模拟支付或退款记录。' : '所选区间没有新建或完成订单。' }}
-        </p>
+        <div v-else class="admin-dash-chart-empty" role="status">
+          <ChartColumn :size="34" aria-hidden="true" />
+          <strong>{{ monetary ? '所选区间没有模拟支付或退款记录。' : '所选区间没有新建或完成订单。' }}</strong>
+          <p>试试其他日期或机构范围。</p>
+        </div>
         <div class="admin-dash-chart-note">
           <p class="admin-dash-context">
             {{ monetary ? `模拟支付净额 = 支付额 − 退款额，不代表平台收益；${report.institution ? '充值无法归属到单家机构。' : '充值额单独统计。'}` : '新建按创建日统计，完成按离店完成日统计，两者不是同一批订单的转化率。' }}
@@ -288,19 +281,41 @@ function downloadCsv() {
       <ReadState v-else :pending="trend.pending.value" :error="trend.error.value" @retry="trend.reload" />
     </section>
 
-    <section v-if="overview" class="admin-dash-overview" aria-labelledby="dash-overview-title" data-page-enter="body">
-      <header class="admin-dash-section-head">
-        <div><h2 id="dash-overview-title">平台概览</h2><p>当前账号与机构状态，不计历史送审批次。</p></div>
-      </header>
-      <dl class="admin-dash-summary">
-        <div v-for="[key, label, query] in accounts" :key="key">
-          <dt><RouterLink :to="{ name: 'admin-accounts', query }">{{ label }}</RouterLink></dt><dd>{{ overview[key] }}</dd>
-        </div>
-        <div v-for="[key, label] in institutions" :key="key">
-          <dt>{{ label }}</dt><dd>{{ overview[key] }}</dd>
-        </div>
-      </dl>
-      <AccountRoleChart :roles="accountRoles" />
-    </section>
+    <div class="admin-dash-side">
+      <section v-if="overview" class="admin-dash-overview" aria-labelledby="dash-overview-title" data-page-enter="body">
+        <header class="admin-dash-section-head">
+          <h2 id="dash-overview-title"><Users :size="19" aria-hidden="true" />平台概览</h2>
+        </header>
+        <AccountRoleChart :roles="accountRoles" />
+        <dl class="admin-dash-summary">
+          <div v-for="[key, label, query] in accounts" :key="key">
+            <dt><RouterLink :to="{ name: 'admin-accounts', query }">{{ label }} <ArrowUpRight :size="13" aria-hidden="true" /></RouterLink></dt><dd>{{ number.format(overview[key]) }}</dd>
+          </div>
+          <div v-for="[key, label] in institutions" :key="key">
+            <dt>{{ label }}</dt><dd>{{ number.format(overview[key]) }}</dd>
+          </div>
+        </dl>
+        <p class="admin-dash-context">当前账号与机构状态，不计历史送审批次。</p>
+      </section>
+      <details class="admin-dash-reconcile">
+        <summary>
+          <ScanLine :size="18" aria-hidden="true" />预约对账与投递状态
+          <span v-if="reconciliation.pending.value">读取中…</span>
+          <span v-else-if="reconciliation.error.value" class="field-error">读取失败</span>
+          <span v-else-if="flaggedChecks" class="dash-flagged">{{ flaggedChecks }} 项有记录</span>
+          <CircleCheck v-else-if="reconciliation.data.value" :size="17" aria-label="无异常" />
+          <ChevronDown :size="16" aria-hidden="true" />
+        </summary>
+        <ReadState :pending="reconciliation.pending.value" :error="reconciliation.error.value" @retry="reconciliation.reload">
+          <dl v-if="reconciliation.data.value" class="admin-dash-checks">
+            <template v-for="(label, key) in checks" :key="key">
+              <dt>{{ label }}</dt><dd :class="{ 'field-error': reconciliation.data.value[key] > 0 }">{{ reconciliation.data.value[key] }}</dd>
+            </template>
+            <dt>最早待投递通知</dt>
+            <dd>{{ reconciliation.data.value.oldestQueuedNotificationSeconds == null ? '无积压' : reconciliation.data.value.oldestQueuedNotificationSeconds + ' 秒前' }}</dd>
+          </dl>
+        </ReadState>
+      </details>
+    </div>
   </div>
 </template>

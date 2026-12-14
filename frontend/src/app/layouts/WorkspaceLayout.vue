@@ -7,6 +7,7 @@ import { useUnreadStore } from '@/features/notifications/unread.store'
 import { roleSegments } from '@/features/notifications/targets'
 import { site } from '@/shared/config/site'
 import brand from '@/shared/assets/brand.webp'
+import DashboardMenuSearch from './DashboardMenuSearch.vue'
 import WorkspaceMenuItem from './WorkspaceMenuItem.vue'
 import { usePageEntrance } from '@/app/router/page-entrance'
 import { currentMenuPath } from './workspace-navigation'
@@ -167,7 +168,7 @@ function signOut() {
 
 <template>
   <a class="skip-link" href="#main-content" :inert="drawerOpen">跳到主要内容</a>
-  <div class="workspace" :class="{ 'is-rail': collapsed, 'is-drawer-open': drawerOpen }">
+  <div class="workspace" :class="{ 'is-rail': collapsed, 'is-drawer-open': drawerOpen }" :data-enter-profile="workspaceKey">
     <div class="workspace-backdrop" aria-hidden="true" @click="closeDrawer()"></div>
     <aside :id="sidebarId" ref="sidebar" class="workspace-side"
       :role="compact ? 'dialog' : undefined" :aria-modal="drawerOpen ? true : undefined"
@@ -214,6 +215,7 @@ function signOut() {
           </template>
           <span class="workspace-location-current" :title="pageLabel">{{ pageLabel || title }}</span>
         </div>
+        <DashboardMenuSearch v-if="route.name === 'admin-dashboard'" :menu="menu" :disabled="drawerOpen" />
         <span class="workspace-identity" :title="session.account?.nickname || session.account?.phone">{{ session.account?.nickname || session.account?.phone }}</span>
         <span v-if="identityRole" class="workspace-role-tag">{{ identityRole }}</span>
         <RouterLink v-if="session.account && showInbox" class="button button-quiet workspace-inbox" :to="{ name: inbox }" title="通知">

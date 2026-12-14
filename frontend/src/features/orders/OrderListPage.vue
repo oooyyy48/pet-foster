@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session.store'
 import { isInstitutionStaff } from '@/app/router/institution-access'
-import { ArrowRight, ClipboardList, Clock3, RefreshCw, ShieldAlert } from 'lucide-vue-next'
+import { ArrowRight, ClipboardList, Clock3, RefreshCw, ShieldAlert, Star } from 'lucide-vue-next'
 import { useRead } from '@/shared/composables/request'
 import { formatTime, pageNumber } from '@/shared/lib/fields'
 import PageLinks from '@/shared/ui/PageLinks.vue'
@@ -136,7 +136,12 @@ function search() {
         {{ orders.pending.value ? '刷新中…' : '刷新' }}
       </button>
     </div>
-    <RouterLink v-if="role === 'customer'" class="button button-primary" :to="{ name: 'institutions' }">查找寄养机构</RouterLink>
+    <div v-if="role === 'customer'" class="actions">
+      <RouterLink class="button button-quiet" :to="{ name: 'customer-reviews' }">
+        <Star :size="16" aria-hidden="true" /> 寄养评价
+      </RouterLink>
+      <RouterLink class="button button-primary" :to="{ name: 'institutions' }">查找寄养机构</RouterLink>
+    </div>
   </header>
   <nav v-if="role === 'customer'" class="actions work-form" aria-label="预约分组" data-page-enter="shell">
     <RouterLink v-for="(label, key) in groups" :key="key" class="button"

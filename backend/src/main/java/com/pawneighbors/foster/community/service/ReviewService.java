@@ -10,7 +10,9 @@ import com.pawneighbors.foster.common.error.BusinessException;
 import com.pawneighbors.foster.common.error.ErrorCode;
 import com.pawneighbors.foster.common.mapper.GeneratedIdMapper;
 import com.pawneighbors.foster.common.web.PageResult;
+import com.pawneighbors.foster.community.dto.CustomerReviewPage;
 import com.pawneighbors.foster.community.dto.ReviewRequests;
+import com.pawneighbors.foster.community.dto.ReviewSummary;
 import com.pawneighbors.foster.community.dto.ReviewResponse;
 import com.pawneighbors.foster.community.mapper.ReviewMapper;
 import com.pawneighbors.foster.community.mapper.ReviewReportMapper;
@@ -60,6 +62,15 @@ public class ReviewService {
         institutions.addRating(order.institutionId(), request.stars());
         outbox.reviewReceived(review, access.ownerAccountId(order.institutionId()));
         return reviews.find(review).toResponse(true);
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerReviewPage listCustomer(CurrentActor actor, CustomerReviewPage.Filter filter, long page, long size) {
+        actor.requireRole(AccountRole.CUSTOMER);
+        var counts = reviews.customerCounts(actor.id());
+        var rows = reviews.listCustomer(new Page<>(page, size, false), actor.id(), filter.name());
+        return new CustomerReviewPage(rows.getRecords().stream().map(ReviewMapper.CustomerRow::toStay).toList(),
+                counts.totalFor(filter), page, size, counts);
     }
 
     @Transactional(readOnly = true)
@@ -118,8 +129,13 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<ReviewResponse> listOwned(CurrentActor actor, long page, long size) {
-        var result = reviews.listOwned(new Page<>(page, size), access.getOwned(actor).id());
+    public ReviewSummary summary(CurrentActor actor) {
+        return reviews.summary(access.getOwned(actor).id());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<ReviewResponse> listOwned(CurrentActor actor, Boolean replied, Integer stars, long page, long size) {
+        var result = reviews.listOwned(new Page<>(page, size), access.getOwned(actor).id(), replied, stars);
         return new PageResult<>(result.getRecords().stream().map(row -> row.toResponse(true)).toList(),
                 result.getTotal(), page, size);
     }

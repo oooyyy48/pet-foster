@@ -1,11 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRead, useWrite } from '@/shared/composables/request'
-import { ApiError } from '@/shared/api/api-error'
+import { useRead } from '@/shared/composables/request'
+import { ChevronRight } from 'lucide-vue-next'
 import ReadState from '@/shared/ui/ReadState.vue'
-import WriteState from '@/shared/ui/WriteState.vue'
-import ReviewContent from './ReviewContent.vue'
-import { createReview, orderReview } from './api'
+import ReviewComposer from './ReviewComposer.vue'
+import CustomerFeedback from './CustomerFeedback.vue'
+import { orderReview } from './api'
 
 const props = defineProps({ order: { type: Object, required: true } })
 const id = computed(() => props.order.id)
@@ -17,40 +17,32 @@ const review = useRead(id, async (id, signal) => {
     throw error
   }
 })
-const stars = ref(5)
-const content = ref('')
-const write = useWrite()
+const published = ref(false)
 
-function submit() {
-  return write.run(async (signal) => {
-    if (!content.value) throw new ApiError('REVIEW_REQUIRED', '请填写评价内容。')
-    try {
-      await createReview(id.value, { stars: stars.value, content: content.value }, signal)
-      content.value = ''
-    } finally {
-      if (!signal.aborted) review.reload()
-    }
-  }, '评价已发布。')
+function onPublish(result) {
+  review.data.value = result
+  published.value = true
 }
 </script>
+
 <template>
   <section class="work-section">
-    <h2 tabindex="-1">寄养评价</h2>
-    <WriteState :error="write.error.value" :notice="write.notice.value" />
+    <header class="review-heading">
+      <h2 tabindex="-1">寄养评价</h2>
+      <RouterLink :to="{ name: 'customer-reviews' }">全部评价 <ChevronRight :size="16" aria-hidden="true" /></RouterLink>
+    </header>
+    <p v-if="published" class="notice" role="status">评价已发布。</p>
     <ReadState :pending="review.pending.value" :error="review.error.value" @retry="review.reload">
-      <div v-if="review.data.value">
-        <p v-if="review.data.value.status === 'HIDDEN'" class="notice" role="status">
-          该评价已被平台下架<span v-if="review.data.value.hiddenReason">：{{ review.data.value.hiddenReason }}</span>
-        </p>
-        <ReviewContent :review="review.data.value" />
-      </div>
-      <form v-else class="work-form" @submit.prevent="submit">
-        <fieldset class="form-reset" :disabled="write.pending.value">
-          <label class="form-field compact-field">评分<select v-model="stars"><option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option></select></label>
-          <label class="form-field">评价内容<textarea v-model.trim="content" required maxlength="2000" rows="4" /></label>
-          <button type="submit" class="button button-primary">发布评价</button>
-        </fieldset>
-      </form>
+      <CustomerFeedback v-if="review.data.value" :review="review.data.value" />
+      <ReviewComposer v-else :order-id="id" @published="onPublish" @refresh="review.reload" />
     </ReadState>
   </section>
 </template>
+
+<style scoped>
+.review-heading, .review-heading a { display: flex; align-items: center; }
+.review-heading { flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; }
+.review-heading h2 { margin: 0; font-size: 1.16rem; }
+.review-heading a { color: var(--accent); font-weight: 650; font-size: .88rem; text-decoration: none; min-height: 40px; }
+.review-heading a:hover { text-decoration: underline; }
+</style>

@@ -19,19 +19,23 @@ function search() {
   else query.value = value
 }
 
-function select(id) {
+function close() {
   panel.value.open = false
   panel.value.querySelector('summary').focus({ preventScroll: true })
+}
+
+function select(id) {
+  close()
   emit('select', id)
 }
 </script>
 
 <template>
-  <details ref="panel" class="admin-dash-scope" @toggle="query === null && $event.target.open && search()">
-    <summary><span>机构范围：{{ label }}</span><ChevronDown :size="16" aria-hidden="true" /></summary>
+  <details ref="panel" class="admin-dash-scope" @keydown.esc.prevent="close" @toggle="query === null && $event.target.open && search()">
+    <summary><Search :size="16" aria-hidden="true" /><span>机构范围：{{ label }}</span><ChevronDown :size="16" aria-hidden="true" /></summary>
     <div class="admin-dash-scope-panel">
       <form class="admin-dash-scope-search" @submit.prevent="search">
-        <label class="form-field">按机构名称或 ID 查找<input v-model="input" type="search" maxlength="120" /></label>
+        <label class="form-field">按机构名称或 ID 查找<input v-model="input" type="search" maxlength="120" placeholder="输入机构名称或 ID" /></label>
         <button type="submit" class="button button-quiet"><Search :size="16" aria-hidden="true" /> 搜索</button>
       </form>
       <button type="button" class="button button-quiet" :aria-pressed="!selected" @click="select('')">全部机构</button>

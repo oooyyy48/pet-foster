@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Bell, Search, Star } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session.store'
 import { useUnreadStore } from '@/features/notifications/unread.store'
 import { site } from '@/shared/config/site'
+import brandMark from '@/shared/assets/brand-mark.webp'
 import AccountAvatar from '@/shared/media/AccountAvatar.vue'
 import { usePageEntrance } from '@/app/router/page-entrance'
 
@@ -21,6 +23,7 @@ const navItems = [
   { key: 'home', label: '首页', to: '/account', match: path => path === '/account' },
   { key: 'orders', label: '预约', to: '/account/orders', match: path => path.startsWith('/account/orders') },
   { key: 'pets', label: '宠物', to: '/account/pets', match: path => path.startsWith('/account/pets') },
+  { key: 'reviews', label: '评价', to: '/account/reviews', match: path => path === '/account/reviews' },
   { key: 'profile', label: '我的', to: '/account/profile', match: path => [
     '/account/profile',
     '/account/wallet',
@@ -76,14 +79,17 @@ onUnmounted(() => {
 
 <template>
   <a class="skip-link" href="#main-content">跳到主要内容</a>
-  <div class="customer-shell">
+  <div class="customer-shell" :class="{ 'is-home': route.name === 'customer-home' }" data-enter-profile="customer">
     <header class="customer-header">
       <div class="customer-header-inner">
-        <RouterLink to="/" class="customer-brand">{{ site.name }}</RouterLink>
+        <RouterLink to="/" class="customer-brand" aria-label="爪爪邻居首页">
+          <img :src="brandMark" width="50" height="34" alt="" />
+          <span>{{ site.name }}</span>
+        </RouterLink>
 
         <nav class="customer-primary-nav" aria-label="用户工作区导航">
           <RouterLink
-            v-for="item in navItems.slice(0, 3)"
+            v-for="item in navItems.slice(0, -1)"
             :key="item.key"
             :to="item.to"
             :class="{ 'is-active': isActive(item) }"
@@ -97,9 +103,9 @@ onUnmounted(() => {
         </nav>
 
         <div class="customer-header-actions">
-          <RouterLink class="button button-primary customer-find-button" :to="{ name: 'institutions' }">找寄养</RouterLink>
-          <RouterLink class="customer-notice" :to="{ name: 'customer-notifications' }">
-            通知
+          <RouterLink class="button button-primary customer-find-button" :to="{ name: 'institutions' }"><Search :size="16" aria-hidden="true" />找寄养</RouterLink>
+          <RouterLink :aria-label="unread.count ? '通知，' + unread.count + ' 条未读' : '通知'" class="customer-notice" title="通知" :to="{ name: 'customer-notifications' }">
+            <Bell :size="21" aria-hidden="true" />
             <span v-if="unread.count" class="unread-badge" :aria-label="unread.count + ' 条未读'">{{ unread.count > 99 ? '99+' : unread.count }}</span>
           </RouterLink>
           <div ref="menu" class="customer-account-menu" @keydown.esc="closeOnEscape">
@@ -114,6 +120,7 @@ onUnmounted(() => {
                 @click="menuOpen = false">
                 <RouterLink :to="{ name: 'customer-wallet' }">钱包</RouterLink>
                 <RouterLink :to="{ name: 'customer-pets' }">宠物档案</RouterLink>
+                <RouterLink :to="{ name: 'customer-reviews' }">寄养评价</RouterLink>
                 <RouterLink :to="{ name: 'customer-favorites' }">我的收藏</RouterLink>
                 <RouterLink :to="{ name: 'customer-profile' }">个人资料</RouterLink>
                 <RouterLink :to="{ name: 'customer-assistant' }">AI 客服</RouterLink>
@@ -146,6 +153,7 @@ onUnmounted(() => {
           <path d="M8.2 11.2c-2.1.8-3.7 3-3.1 5.2.6 2.1 3 2.6 4.5 1.6.8-.5 1.7-.7 2.4-.7s1.6.2 2.4.7c1.5 1 3.9.5 4.5-1.6.6-2.2-1-4.4-3.1-5.2-1.2-.5-2.5-.7-3.8-.7s-2.6.2-3.8.7Z" />
           <path d="M6.5 9.2c0 1.2.7 2.1 1.6 2.1s1.6-.9 1.6-2.1-.7-2.1-1.6-2.1-1.6.9-1.6 2.1ZM14.3 9.2c0 1.2.7 2.1 1.6 2.1s1.6-.9 1.6-2.1-.7-2.1-1.6-2.1-1.6.9-1.6 2.1ZM10.1 5.8c0 1.2.8 2.2 1.9 2.2s1.9-1 1.9-2.2S13.1 3.5 12 3.5s-1.9 1.1-1.9 2.3Z" />
         </svg>
+        <Star v-else-if="item.key === 'reviews'" aria-hidden="true" />
         <svg v-else viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="8" r="3.5" />
           <path d="M5 20c.4-4 3.1-6 7-6s6.6 2 7 6" />
@@ -163,6 +171,9 @@ onUnmounted(() => {
     linear-gradient(180deg, #fbf6ed 0, #fffaf2 23rem, var(--paper) 100%);
 }
 
+.customer-shell.is-home { background: #faf9f5; }
+.is-home .customer-main { padding-top: clamp(1.25rem, 2.5vw, 2.25rem); }
+
 .customer-header {
   position: sticky;
   z-index: 20;
@@ -173,7 +184,7 @@ onUnmounted(() => {
 }
 
 .customer-header-inner {
-  width: min(1180px, 100% - 2rem);
+  width: min(1120px, 100% - 2rem);
   min-height: 68px;
   margin-inline: auto;
   display: grid;
@@ -183,19 +194,33 @@ onUnmounted(() => {
 }
 
 .customer-brand {
-  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: #2d513b;
+  font-size: 1.2rem;
   font-weight: 780;
   text-decoration: none;
   white-space: nowrap;
 }
 
+.customer-brand img {
+  flex: none;
+  width: 50px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
 .customer-primary-nav {
   display: flex;
   justify-content: center;
-  gap: .2rem;
+  gap: clamp(.15rem, 1.1vw, 1rem);
+  align-self: stretch;
 }
 
 .customer-primary-nav a {
+  position: relative;
   min-height: 42px;
   display: inline-flex;
   align-items: center;
@@ -207,10 +232,21 @@ onUnmounted(() => {
   text-decoration: none;
 }
 
-.customer-primary-nav a:hover,
-.customer-primary-nav a.is-active {
-  background: var(--accent-soft);
-  color: var(--accent);
+.customer-primary-nav a::after {
+  content: '';
+  position: absolute;
+  inset: auto .8rem 0;
+  height: 3px;
+  background: currentColor;
+  border-radius: 3px 3px 0 0;
+  transform: scaleX(0);
+}
+.customer-primary-nav a:hover, .customer-primary-nav a.is-active { color: #286145; }
+.customer-primary-nav a:hover::after { transform: scaleX(.45); }
+.customer-primary-nav a.is-active::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: no-preference) {
+  .customer-primary-nav a::after { transition: transform 200ms ease-out; }
+  .customer-notice, .customer-find-button, .customer-bottom-nav a { transition: background-color 160ms; }
 }
 
 .customer-header-actions {
@@ -219,21 +255,36 @@ onUnmounted(() => {
   gap: .45rem;
 }
 
-.customer-find-button { min-height: 40px; border-radius: 999px; padding-inline: 1rem; }
+.customer-find-button { gap: .4rem; min-height: 40px; border-radius: 999px; padding-inline: 1rem; }
 
 .customer-notice {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  padding-inline: .55rem;
-  border-radius: 7px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: .35rem;
   color: var(--accent);
-  font-size: .88rem;
-  font-weight: 650;
+  border-radius: 50%;
   text-decoration: none;
 }
-
+.customer-notice .unread-badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 .24rem;
+  border: 2px solid var(--surface);
+  border-radius: 1rem;
+  background: #bc4a30;
+  color: white;
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1;
+}
 .customer-notice:hover { background: var(--accent-soft); }
 
 .customer-account-menu { position: relative; }
@@ -345,7 +396,7 @@ onUnmounted(() => {
     bottom: 0;
     left: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     padding: .35rem max(.45rem, env(safe-area-inset-right)) calc(.35rem + env(safe-area-inset-bottom)) max(.45rem, env(safe-area-inset-left));
     border-top: 1px solid var(--line);
     background: rgb(255 253 248 / .97);
@@ -386,9 +437,16 @@ onUnmounted(() => {
 @media (max-width: 520px) {
   .customer-header-inner { width: calc(100% - 1rem); min-height: 58px; }
   .customer-brand { font-size: .95rem; }
+  .customer-brand img { width: 42px; height: 29px; border-radius: 7px; }
   .customer-find-button { min-height: 38px; padding-inline: .72rem; font-size: .82rem; }
-  .customer-notice { padding-inline: .35rem; font-size: .8rem; }
+  .customer-notice { margin: 0; }
   .customer-main { width: calc(100% - 1.25rem); padding-top: 1.3rem; }
   .customer-main :deep(h1) { font-size: 1.65rem; }
+}
+@media (max-width: 360px) {
+  .customer-find-button svg { display: none; }
+  .customer-brand img { width: 38px; height: 26px; }
+  .customer-header-actions { gap: .14rem; }
+  .customer-header-inner { gap: .2rem; }
 }
 </style>

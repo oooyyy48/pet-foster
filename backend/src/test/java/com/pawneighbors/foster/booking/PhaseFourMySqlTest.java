@@ -338,8 +338,17 @@ class PhaseFourMySqlTest {
         var customer = stay.customer();
         var orderPath = "/orders/" + stay.order();
         var ownerPath = "/institution" + orderPath;
+        var customerReviews = "/orders/reviews";
+        assertThat(ok("GET", customerReviews, customer.token(), null, 200).path("total").asInt()).isZero();
         ok("POST", ownerPath + "/check-in", owner.token(), null, 200);
         ok("POST", ownerPath + "/check-out", owner.token(), null, 200);
+
+        var pending = ok("GET", customerReviews + "?filter=PENDING", customer.token(), null, 200);
+        assertThat(pending.path("counts").path("pending").asInt()).isEqualTo(1);
+        assertThat(pending.path("items").get(0).path("orderId").asString()).isEqualTo(Long.toString(stay.order()));
+        assertThat(pending.path("items").get(0).path("review").path("stars").isMissingNode()).isTrue();
+        assertThat(ok("GET", customerReviews, identity("CUSTOMER").token(), null, 200).path("total").asInt()).isZero();
+        ok("GET", customerReviews, owner.token(), null, 403);
 
         var review = ok("POST", orderPath + "/reviews", customer.token(), Map.of("stars", 5, "content", "照护细致"), 201);
         long reviewId = review.path("id").asLong();
@@ -347,10 +356,24 @@ class PhaseFourMySqlTest {
         assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE category='REVIEW' AND resource_id=? AND account_id=?",
                 reviewId, owner.id())).isEqualTo(1);
 
+        assertThat(ok("GET", customerReviews + "?filter=PENDING", customer.token(), null, 200)
+                .path("total").asInt()).isZero();
+        var summary = ok("GET", "/institution/reviews/summary", owner.token(), null, 200);
+        assertThat(summary.path("pending").asInt()).isEqualTo(1);
+        assertThat(summary.path("averageStars").asDouble()).isEqualTo(5.0);
+        assertThat(summary.path("fiveStars").asLong()).isEqualTo(1);
+        assertThat(ok("GET", "/institution/reviews?replied=false&stars=5", owner.token(), null, 200)
+                .path("total").asInt()).isEqualTo(1);
+        assertThat(ok("GET", "/institution/reviews?stars=4", owner.token(), null, 200)
+                .path("total").asInt()).isZero();
         ok("PUT", "/institution/reviews/" + reviewId + "/reply", owner.token(), Map.of("content", "谢谢"), 200);
         assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE category='REVIEW_REPLY' AND resource_id=? AND account_id=?",
                 stay.order(), customer.id())).isEqualTo(1);
 
+        assertThat(ok("GET", "/institution/reviews?replied=false", owner.token(), null, 200)
+                .path("total").asInt()).isZero();
+        assertThat(ok("GET", "/institution/reviews?replied=true", owner.token(), null, 200)
+                .path("total").asInt()).isEqualTo(1);
         ok("POST", "/institution/reviews/" + reviewId + "/reports", customer.token(), Map.of("reason", "不实"), 403);
         var outsider = approvedOwner();
         ok("POST", "/institution/reviews/" + reviewId + "/reports", outsider.token(), Map.of("reason", "越权"), 404);
@@ -362,6 +385,7 @@ class PhaseFourMySqlTest {
                 .isPositive();
 
         var admin = login(ADMIN);
+        var beforeHide = ok("GET", "/admin/reviews/summary", admin, null, 200);
         var queue = ok("GET", "/admin/reviews?reported=true&institutionId=" + stay.institution(), admin, null, 200);
         assertThat(queue.path("total").asInt()).isEqualTo(1);
         var item = queue.path("items").get(0);
@@ -378,6 +402,18 @@ class PhaseFourMySqlTest {
         assertThat(count("SELECT rating_count FROM institution WHERE id=?", stay.institution())).isZero();
         assertThat(count("SELECT rating_sum FROM institution WHERE id=?", stay.institution())).isZero();
 
+        var myReplies = ok("GET", customerReviews + "?filter=REPLIED", customer.token(), null, 200);
+        assertThat(myReplies.path("counts").path("reviewed").asInt()).isEqualTo(1);
+        assertThat(myReplies.path("total").asInt()).isEqualTo(1);
+        var feedback = myReplies.path("items").get(0).path("review");
+        assertThat(feedback.path("reply").asString()).isEqualTo("谢谢");
+        assertThat(feedback.path("hiddenReason").asString()).isEqualTo("内容与订单不符");
+
+        var afterHide = ok("GET", "/admin/reviews/summary", admin, null, 200);
+        assertThat(afterHide.path("fiveStars").asLong()).isEqualTo(beforeHide.path("fiveStars").asLong() - 1);
+        assertThat(afterHide.path("pending").asLong()).isEqualTo(beforeHide.path("pending").asLong() - 1);
+        assertThat(ok("GET", "/institution/reviews/summary", owner.token(), null, 200)
+                .path("visible").asInt()).isZero();
         var owned = ok("GET", "/institution/reviews", owner.token(), null, 200).path("items").get(0);
         assertThat(owned.path("status").asString()).isEqualTo("HIDDEN");
         assertThat(owned.path("hiddenReason").asString()).isEqualTo("内容与订单不符");

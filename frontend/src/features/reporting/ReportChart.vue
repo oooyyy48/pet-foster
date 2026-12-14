@@ -42,7 +42,7 @@ function format(value) {
 function seriesStyles(item) {
   const value = !displayedFocus.value || displayedFocus.value === item.key ? 1 : .27
   return {
-    itemStyle: { color: item.color, opacity: value },
+    itemStyle: { color: item.color, opacity: value, ...(item.type === 'bar' ? { borderRadius: [5, 5, 0, 0] } : {}) },
     ...(item.type === 'line' ? { lineStyle: { color: item.color, type: item.dashed ? 'dashed' : 'solid', width: 2, opacity: value } } : {}),
   }
 }
@@ -66,8 +66,9 @@ function render(chart, reduced, reset) {
         return metric && datum ? `${metric.label}  ${format(datum.metrics[metric.key])}` : ''
       })].filter(Boolean).join('\n'),
     },
-    xAxis: { type: 'category', data: props.days.map(({ date }) => date), axisLabel: { hideOverlap: true, formatter: date => date.slice(5) } },
+    xAxis: { type: 'category', ...(props.platform ? { axisTick: { show: false }, axisLine: { lineStyle: { color: '#86978c' } } } : {}), data: props.days.map(({ date }) => date), axisLabel: { hideOverlap: true, ...(props.platform ? { color: '#53645b' } : {}), formatter: date => date.slice(5) } },
     yAxis: { type: 'value', name: props.monetary ? '元' : '单', minInterval: props.monetary ? .01 : 1,
+      ...(props.platform ? { splitLine: { lineStyle: { type: 'dashed', color: '#dce5df' } } } : {}),
       axisLabel: { formatter: value => Intl.NumberFormat('zh-CN', { notation: 'compact' }).format(value) } },
     dataZoom: [{ id: 'days-window', type: 'slider', show: zoom, height: 16, brushSelect: false,
       ...(resetZoom ? { start: 0, end: 100 } : {}) }],

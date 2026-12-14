@@ -2,6 +2,7 @@ package com.pawneighbors.foster.community.mapper;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.pawneighbors.foster.community.dto.AdminReviewResponse;
+import com.pawneighbors.foster.community.dto.ReviewSummary;
 import com.pawneighbors.foster.community.model.ReviewReportStatus;
 import com.pawneighbors.foster.community.model.ReviewStatus;
 import java.time.LocalDateTime;
@@ -42,6 +43,19 @@ public interface ReviewModerationMapper {
 
     record Locked(long id, long orderId, long institutionId, ReviewStatus status) {
     }
+
+    @Select("""
+            SELECT COUNT(*) AS total, COUNT(CASE WHEN status = 'VISIBLE' THEN 1 END) AS visible,
+                   AVG(CASE WHEN status = 'VISIBLE' THEN stars END) AS average_stars,
+                   (SELECT COUNT(DISTINCT review_id) FROM review_report WHERE status = 'PENDING') AS pending,
+                   COUNT(CASE WHEN status = 'VISIBLE' AND stars = 5 THEN 1 END) AS five_stars,
+                   COUNT(CASE WHEN status = 'VISIBLE' AND stars = 4 THEN 1 END) AS four_stars,
+                   COUNT(CASE WHEN status = 'VISIBLE' AND stars = 3 THEN 1 END) AS three_stars,
+                   COUNT(CASE WHEN status = 'VISIBLE' AND stars = 2 THEN 1 END) AS two_stars,
+                   COUNT(CASE WHEN status = 'VISIBLE' AND stars = 1 THEN 1 END) AS one_star
+            FROM review
+            """)
+    ReviewSummary summary();
 
     @Select(SELECT + " WHERE r.id = #{id}")
     AdminRow find(long id);

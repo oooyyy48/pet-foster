@@ -3,6 +3,7 @@ package com.pawneighbors.foster.community.controller;
 import com.pawneighbors.foster.common.web.ApiResponse;
 import com.pawneighbors.foster.common.web.PageResult;
 import com.pawneighbors.foster.community.dto.AdminReviewResponse;
+import com.pawneighbors.foster.community.dto.ReviewSummary;
 import com.pawneighbors.foster.community.dto.ReviewModerationRequests;
 import com.pawneighbors.foster.community.model.ReviewStatus;
 import com.pawneighbors.foster.community.service.ReviewModerationService;
@@ -27,6 +28,11 @@ public class AdminReviewController {
 
     public AdminReviewController(ReviewModerationService reviews) {
         this.reviews = reviews;
+    }
+
+    @GetMapping("/summary")
+    public ApiResponse<ReviewSummary> summary(@AuthenticationPrincipal CurrentActor actor) {
+        return ApiResponse.success(reviews.summary(actor));
     }
 
     @GetMapping
