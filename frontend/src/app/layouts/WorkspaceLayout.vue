@@ -3,8 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
 import { useSessionStore } from '@/features/auth/session.store'
+import { useMessages } from '@/features/messages/message.store'
 import { useUnreadStore } from '@/features/notifications/unread.store'
-import { roleSegments } from '@/features/notifications/targets'
 import { site } from '@/shared/config/site'
 import brand from '@/shared/assets/brand.webp'
 import DashboardMenuSearch from './DashboardMenuSearch.vue'
@@ -24,7 +24,7 @@ const props = defineProps({
 
 const session = useSessionStore()
 const unread = useUnreadStore()
-const inbox = computed(() => roleSegments[session.account?.role] + '-notifications')
+const messages = useMessages()
 const router = useRouter()
 const route = useRoute()
 const viewport = window.matchMedia('(max-width: 800px)')
@@ -54,7 +54,6 @@ const pageLabel = computed(() => activeLeaf.value && activeLeaf.value.to.name ==
   ? activeLeaf.value.label
   : route.meta.title)
 const toggleLabel = computed(() => compact.value ? '打开功能菜单' : collapsed.value ? '展开功能菜单' : '收起功能菜单')
-let pulse
 
 function revealActiveGroups() {
   for (const item of activePath.value) {
@@ -137,26 +136,11 @@ function onDrawerKey(event) {
 watch(activePath, revealActiveGroups, { immediate: true })
 watch(() => route.path, () => closeDrawer())
 
-function updateUnread() {
-  if (document.hidden) unread.stop()
-  else if (session.account) {
-    if (props.showInbox) unread.refresh()
-    else session.revalidateStaff()
-  }
-}
 
 onMounted(() => {
-  updateUnread()
-  pulse = setInterval(updateUnread, 30000)
-  document.addEventListener('visibilitychange', updateUnread)
-  window.addEventListener('focus', updateUnread)
   viewport.addEventListener('change', onViewportChange)
 })
 onUnmounted(() => {
-  clearInterval(pulse)
-  unread.stop()
-  document.removeEventListener('visibilitychange', updateUnread)
-  window.removeEventListener('focus', updateUnread)
   viewport.removeEventListener('change', onViewportChange)
 })
 
@@ -219,11 +203,11 @@ function signOut() {
           :menu="menu" :disabled="drawerOpen" :institution="workspaceKey === 'institution'" />
         <span class="workspace-identity" :title="session.account?.nickname || session.account?.phone">{{ session.account?.nickname || session.account?.phone }}</span>
         <span v-if="identityRole" class="workspace-role-tag">{{ identityRole }}</span>
-        <RouterLink v-if="session.account && showInbox" class="button button-quiet workspace-inbox" :to="{ name: inbox }" title="通知">
+        <button type="button" v-if="session.account && showInbox" class="button button-quiet workspace-inbox" @click="messages.show()" title="通知">
           <Bell aria-hidden="true" :size="17" />
           <span class="workspace-inbox-label">通知</span>
           <span v-if="unread.count" class="unread-badge" :aria-label="unread.count + ' 条未读'">{{ unread.count > 99 ? '99+' : unread.count }}</span>
-        </RouterLink>
+        </button>
         <button type="button" class="button button-quiet workspace-sign-out" @click="signOut">退出登录</button>
       </header>
       <main ref="main" id="main-content" class="workspace-main" tabindex="-1">

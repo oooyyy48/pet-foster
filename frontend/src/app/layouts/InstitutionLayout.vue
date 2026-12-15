@@ -18,5 +18,5 @@ const menu = computed(() => institutionNavigation(institution.profile, route.nam
 
 <template>
   <WorkspaceLayout workspace-key="institution" title="寄养机构" :menu="menu" :illustration="illustration"
-    :identity-role="roleLabel" :show-inbox="!employee" />
+    :identity-role="roleLabel" :show-inbox="!session.account?.mustChangePassword" />
 </template>

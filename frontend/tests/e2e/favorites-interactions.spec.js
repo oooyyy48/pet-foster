@@ -123,6 +123,8 @@ test('favorite card opens a loading skeleton and the detail button keeps its pos
   await expect(button).toHaveAccessibleName('正在读取收藏…')
   await expect(button).toHaveAttribute('aria-busy', 'true')
   await expect(page.locator('.detail-content')).toHaveCSS('opacity', '1')
+  // The detail transform finishes 40 ms after its opacity transition.
+  await expect(page.locator('.detail-content')).toHaveCSS('transform', 'none')
   const bounds = await button.boundingBox()
   readState.resolve()
   await expect(button).toHaveAccessibleName('取消收藏')

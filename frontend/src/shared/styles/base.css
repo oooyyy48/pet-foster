@@ -191,3 +191,12 @@ input:is([type="radio"], [type="checkbox"]) { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .header-inner { transition: none; }
 }
+button.customer-notice {
+  border: 0; background: transparent; color: var(--accent); cursor: pointer;
+  display: inline-grid; place-items: center; width: 44px; height: 44px; position: relative;
+}
+.header-actions .customer-notice .unread-badge { position: absolute; right: 0; top: 0; font-size: .68rem; }
+@media (max-width: 420px) {
+  .header-actions:has(.customer-notice) { gap: 2px; }
+  .header-actions:has(.customer-notice) .button { padding-inline: .35rem; }
+}

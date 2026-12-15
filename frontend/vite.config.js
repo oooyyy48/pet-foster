@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        '/api/v1': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080' },
+        '/api/v1': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', ws: true },
         ...(env.AMAP_SECURITY_JS_CODE ? {
           [amapPrefix + '/v4/map/styles']: amapProxy('https://webapi.amap.com'),
           [amapPrefix + '/v3/vectormap']: amapProxy('https://fmap01.amap.com'),

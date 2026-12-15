@@ -52,8 +52,10 @@ public class MediaService {
     }
 
     public MediaResponse upload(CurrentActor actor, MediaPurpose purpose, MultipartFile upload) throws IOException {
-        actor.requireRole(purpose.uploaderRole());
-        if (actor.isStaff() && purpose != MediaPurpose.HEALTH_RECORD) {
+        if (purpose == MediaPurpose.CHAT_IMAGE) {
+            if (actor.role() == AccountRole.ADMIN) throw new BusinessException(ErrorCode.FORBIDDEN);
+        } else actor.requireRole(purpose.uploaderRole());
+        if (actor.isStaff() && purpose != MediaPurpose.HEALTH_RECORD && purpose != MediaPurpose.CHAT_IMAGE) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         if (upload.isEmpty()) {
@@ -101,6 +103,10 @@ public class MediaService {
     public MediaFile privateFile(CurrentActor actor, long id) {
         var file = files.find(id);
         if (file == null) throw new BusinessException(ErrorCode.NOT_FOUND);
+        if (MediaPurpose.CHAT_IMAGE.name().equals(file.purpose())) {
+            if (files.visibleChatImage(id, actor.id(), actor.staffInstitutionId())) return file;
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
         if (actor.isStaff()) {
             long institution = institutions.memberInstitution(actor).id();
             if ((MediaPurpose.HEALTH_RECORD.name().equals(file.purpose())

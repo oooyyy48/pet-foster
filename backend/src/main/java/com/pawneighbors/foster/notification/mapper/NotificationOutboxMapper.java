@@ -35,7 +35,7 @@ public interface NotificationOutboxMapper {
     List<Long> due();
 
     @Select("""
-            SELECT id, attempts FROM notification_outbox
+            SELECT id, attempts, account_id FROM notification_outbox
             WHERE id = #{id} AND status = 'PENDING' AND next_attempt_at <= CURRENT_TIMESTAMP(3) FOR UPDATE
             """)
     DueTask lockDue(long id);
@@ -57,7 +57,7 @@ public interface NotificationOutboxMapper {
             """)
     int reschedule(long id, int seconds);
 
-    record DueTask(long id, int attempts) {
+    record DueTask(long id, int attempts,long accountId) {
     }
 
     @Insert("""
@@ -68,11 +68,23 @@ public interface NotificationOutboxMapper {
 
     @Insert("""
             INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)
-            VALUES (CONCAT('order:message:', #{messageId}), #{recipient}, 'ORDER_MESSAGE',
-                    '预约收到新消息', '打开预约详情查看对话。', 'ORDER', #{orderId})
+            SELECT #{key},a.id,'ORDER_STATUS',#{title},#{content},'ORDER',o.id
+            FROM foster_order o JOIN account a ON a.staff_institution_id=o.institution_id
+            WHERE o.id=#{orderId} AND a.status='ACTIVE' AND NOT a.staff_disabled AND a.staff_temp_password_expires_at IS NULL
             ON DUPLICATE KEY UPDATE event_key = notification_outbox.event_key
             """)
-    int notifyOrderMessage(long messageId, long recipient, long orderId);
+    int notifyStaff(String key,long orderId,String title,String content);
+
+    @Insert("""
+            INSERT INTO notification_outbox (event_key,account_id,category,title,content,resource_type,resource_id)
+            SELECT CONCAT('order:deadline:',o.id,':',o.status),a.id,'ORDER_STATUS','接单即将截止','请及时确认预约。','ORDER',o.id
+            FROM foster_order o JOIN account a ON a.staff_institution_id=o.institution_id
+            WHERE o.status='PENDING_CONFIRMATION' AND o.confirmation_deadline_at>UTC_TIMESTAMP(3)
+              AND o.confirmation_deadline_at<=UTC_TIMESTAMP(3)+INTERVAL 30 MINUTE
+              AND a.status='ACTIVE' AND NOT a.staff_disabled AND a.staff_temp_password_expires_at IS NULL
+            ON DUPLICATE KEY UPDATE event_key=notification_outbox.event_key
+            """)
+    int staffDeadlines();
 
     @Insert("""
             INSERT INTO notification_outbox (event_key, account_id, category, title, content, resource_type, resource_id)

@@ -57,7 +57,27 @@ class InstitutionStaffMigrationMySqlTest {
                 """);
 
         var before = snapshot(db);
-        assertThat(Flyway.configure().dataSource(source).load().migrate().migrationsExecuted).isEqualTo(1);
+        Flyway.configure().dataSource(source).target("13").load().migrate();
+        db.update("""
+                INSERT INTO order_message(id,order_id,sender_id,client_message_id,content)
+                VALUES (701,501,102,'m1','未读'),(702,501,102,'m2','已读'),(703,501,102,'m3','待发送')
+                """);
+        db.update("""
+                INSERT INTO notification_outbox(id,event_key,account_id,category,title,content,resource_type,resource_id,status,delivered_at)
+                VALUES (801,'order:message:701',101,'ORDER_MESSAGE','t','c','ORDER',501,'DELIVERED',CURRENT_TIMESTAMP(3)),
+                       (802,'order:message:702',101,'ORDER_MESSAGE','t','c','ORDER',501,'DELIVERED',CURRENT_TIMESTAMP(3)),
+                       (803,'order:message:703',101,'ORDER_MESSAGE','t','c','ORDER',501,'PENDING',NULL)
+                """);
+        db.update("""
+                INSERT INTO notification(account_id,outbox_id,category,title,content,resource_type,resource_id,read_at)
+                VALUES (101,801,'ORDER_MESSAGE','t','c','ORDER',501,NULL),
+                       (101,802,'ORDER_MESSAGE','t','c','ORDER',501,CURRENT_TIMESTAMP(3))
+                """);
+        Flyway.configure().dataSource(source).load().migrate();
+        assertThat(db.queryForList("SELECT id FROM order_message WHERE read_at IS NULL ORDER BY id",Long.class))
+                .containsExactly(701L,703L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM chat_channel",Integer.class)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE status='PENDING'",Integer.class)).isZero();
         assertThat(snapshot(db)).isEqualTo(before);
         assertThat(db.queryForObject("SELECT credential_version FROM account WHERE id=101 AND staff_institution_id IS NULL",
                 Long.class)).isEqualTo(3L);

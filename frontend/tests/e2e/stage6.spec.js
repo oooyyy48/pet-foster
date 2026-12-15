@@ -68,7 +68,7 @@ test('customer recovers a lost response and sees running, degraded, failed, busy
     token: 'test-session', expiresAt: Date.now() + 300000,
   })))
   await page.route('**/api/v1/me', (route) => route.fulfill(ok({ id: '1', role: 'CUSTOMER', nickname: '测试用户' })))
-  await page.route('**/api/v1/notifications/**', (route) => route.fulfill(ok({ count: 0 })))
+  await page.route('**/api/v1/messages/unread-count', (route) => route.fulfill(ok({ count: 0, notifications: 0, chat: 0 })))
   await page.route('**/api/v1/assistant/conversations/' + id, (route) => route.fulfill(ok({
     id, status: 'ACTIVE', createdAt: stamp,
   })))

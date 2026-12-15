@@ -21,14 +21,17 @@ public interface NotificationMapper {
         }
     }
 
-    @Select("<script>SELECT " + FIELDS + " FROM notification WHERE account_id = #{account}"
+    @Select("<script>SELECT " + FIELDS + " FROM notification WHERE account_id = #{account} AND category != 'ORDER_MESSAGE'"
+            + "<if test='category != null'> AND category=#{category}</if>"
             + "<if test='unreadOnly'> AND read_at IS NULL</if> ORDER BY created_at DESC, id DESC</script>")
-    IPage<Row> list(IPage<Row> page, long account, boolean unreadOnly);
+    IPage<Row> list(IPage<Row> page, long account, boolean unreadOnly,String category);
+    @Update("UPDATE notification SET read_at=CURRENT_TIMESTAMP(3) WHERE account_id=#{account} AND read_at IS NULL AND category!='ORDER_MESSAGE'")
+    int readAll(long account);
 
-    @Select("SELECT COUNT(*) FROM notification WHERE account_id = #{account} AND read_at IS NULL")
+    @Select("SELECT COUNT(*) FROM notification WHERE account_id = #{account} AND read_at IS NULL AND category!='ORDER_MESSAGE'")
     long unread(long account);
 
-    @Select("SELECT " + FIELDS + " FROM notification WHERE id = #{id} AND account_id = #{account}")
+    @Select("SELECT " + FIELDS + " FROM notification WHERE id = #{id} AND account_id = #{account} AND category!='ORDER_MESSAGE'")
     Row find(long id, long account);
 
     @Update("UPDATE notification SET read_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND account_id = #{account} AND read_at IS NULL")

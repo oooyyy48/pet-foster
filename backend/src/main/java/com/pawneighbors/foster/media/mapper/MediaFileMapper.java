@@ -18,7 +18,17 @@ public interface MediaFileMapper {
             AND NOT EXISTS (SELECT 1 FROM institution_document d WHERE d.file_id = media_file.id)
             AND NOT EXISTS (SELECT 1 FROM institution_media m WHERE m.file_id = media_file.id)
             AND NOT EXISTS (SELECT 1 FROM health_record_media h WHERE h.file_id = media_file.id)
+            AND NOT EXISTS (SELECT 1 FROM chat_message_media cm WHERE cm.file_id = media_file.id)
             """;
+
+    @Select("""
+        SELECT EXISTS(SELECT 1 FROM chat_message_media f JOIN order_message m ON f.message_id=m.id
+        JOIN chat_channel h ON h.id=m.channel_id JOIN chat_conversation c ON c.id=h.conversation_id
+        JOIN institution i ON i.id=c.institution_id
+        WHERE f.file_id=#{file} AND m.recalled_at IS NULL
+          AND (c.customer_id=#{viewer} OR i.owner_account_id=#{viewer} OR i.id=#{staff,jdbcType=BIGINT}))
+        """)
+    boolean visibleChatImage(long file,long viewer,Long staff);
 
     @Select("""
             SELECT id FROM media_file

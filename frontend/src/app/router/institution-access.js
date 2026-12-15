@@ -1,7 +1,7 @@
 export const staffAccountRoute = 'institution-staff-account'
 export const isInstitutionStaff = account => account?.institutionRole === 'STAFF'
 
-const fulfillmentRoutes = new Set(['institution-dashboard', 'institution-orders', 'institution-order'])
+const fulfillmentRoutes = new Set(['institution-dashboard', 'institution-notifications', 'institution-orders', 'institution-order'])
 
 export function canUseInstitutionRoute(account, routeName) {
   if (account?.role !== 'INSTITUTION') return false

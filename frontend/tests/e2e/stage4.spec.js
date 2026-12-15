@@ -69,7 +69,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
       login(ownerPage, owner, 'INSTITUTION'), login(customerPage, customer, 'CUSTOMER'),
       login(adminPage, admin, 'ADMIN'), login(outsiderPage, outsider, 'CUSTOMER'),
     ])
-    await ownerPage.getByRole('link', { name: /^通知/ }).click()
+    await ownerPage.getByRole('button', { name: /^通知/ }).click()
     await expect(ownerPage.getByRole('heading', { name: '站内通知', exact: true })).toBeVisible()
     await adminPage.goto('/admin/notifications')
     const reviewNotice = await notification(adminPage, request, adminToken, '新机构审核申请', facility.id)
@@ -147,7 +147,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await customerPage.goto('/account/notifications')
     const abnormal = await notification(customerPage, request, customerToken, '宠物健康状态异常', id)
     const before = await call(request, 'GET', '/notifications/unread-count', customerToken)
-    const statusNotice = customerPage.locator('li').filter({ hasNotText: '宠物健康状态异常' }).first()
+    const statusNotice = customerPage.locator('[data-notification-id]').filter({ hasNotText: '宠物健康状态异常' }).first()
     await statusNotice.getByRole('button', { name: '标记已读' }).click()
     await expect(statusNotice.getByText('已读', { exact: true })).toBeVisible()
     expect((await call(request, 'GET', '/notifications/unread-count', customerToken)).count).toBeLessThan(before.count)
@@ -184,7 +184,7 @@ test('fulfillment, private media, notifications, community and checked-in refund
     await expect(customerPage.getByRole('button', { name: '取消收藏' })).toBeVisible()
     await customerPage.goto('/account/favorites')
     await customerPage.getByRole('button', { name: '取消收藏' }).click()
-    await expect(customerPage.getByRole('heading', { name: '暂无收藏' })).toBeVisible()
+    await expect(customerPage.getByRole('heading', { name: '还没有收藏的机构' })).toBeVisible()
 
     await customerPage.goto('/account/orders/' + id)
     await customerPage.getByRole('button', { name: '提交投诉', exact: true }).click()

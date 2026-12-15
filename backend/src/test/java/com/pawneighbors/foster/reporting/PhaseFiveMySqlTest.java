@@ -458,7 +458,8 @@ class PhaseFiveMySqlTest {
             assertThat(queue.path("total").asInt()).isEqualTo(1);
             var reviewPath = "/admin/finance/withdrawals/" + pending.path("id").asText();
             var no = Map.of("decision", "REJECTED", "note", "解冻测试");
-            ok("PATCH", reviewPath, ordinary, no, 403);
+            // Re-enabling the administrator does not restore the invalidated login.
+            ok("PATCH", reviewPath, login(staff.path("phone").asString()), no, 403);
             ok("PATCH", reviewPath, admin, no, 200);
             ok("PATCH", reviewPath, admin, no, 200);
             assertBalances(owner, "146.40", "0.00");
@@ -631,6 +632,9 @@ class PhaseFiveMySqlTest {
         long institution = db.queryForObject("SELECT id FROM institution WHERE owner_account_id=?", Long.class, owner.id());
         long service = ok("POST", "/institution/services", owner.token(), Map.of("name", "照护", "petSpecies", "CAT",
                 "nightlyPrice", 60, "defaultCapacity", 4, "description", "测试"), 201).path("id").asLong();
+        var available = LocalDate.now(java.time.ZoneId.of(zone)).plusDays(27);
+        ok("PUT", "/institution/services/" + service + "/capacity-days", owner.token(),
+                Map.of("checkIn", available.toString(), "checkOut", available.plusDays(1).toString()), 200);
         ok("PATCH", "/institution/services/" + service + "/status", owner.token(), Map.of("status", "ACTIVE"), 200);
         return new Shop(owner, institution, service, zone);
     }

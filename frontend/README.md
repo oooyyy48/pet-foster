@@ -23,6 +23,14 @@ npm run preview
 
 生产构建输出到 `dist/`。部署时先把 `/api/v1/**` 转给后端，其他前端路由按 history 模式回退到 `index.html`。独立 API 域名可用 `VITE_API_BASE_URL` 指定完整 API 前缀，并在后端配置 `CORS_ALLOWED_ORIGINS`。邮箱、电话、版权及备案从 `.env.local` 或部署环境读取，空配置会省略相应内容。
 
+### 统一消息中心
+
+全站登录后由 Pinia 管理单条 STOMP 连接，关闭弹窗继续接收消息。Vite 的 `/api/v1` 代理支持 WebSocket，独立 API 使用相同的 `VITE_API_BASE_URL` 推导 ws/wss。生产将 [WebSocket 转发配置](./deploy/messages.nginx.conf) 引入 server，保留原 HTTP API 和 SPA 路由。将实际前端源加入后端 `CORS_ALLOWED_ORIGINS`。心跳 10 秒，退避重连上限 30 秒，离线时前台每 5 秒校准，恢复后停止定时查询。
+
+原三端 notifications 路由打开通知面板，订单哈希 `#order-conversation` 定位对应预约。草稿与图片预览只存于当前页面的登录周期，刷新或退出会清除。Enter 发送，Shift+Enter 换行，Esc 关闭。
+
+在独立测试环境运行后端和通知投递任务，按下文设置联调账号和 `E2E_REAL_API=1`，执行 `npm run test:e2e -- message-center stage4 --trace off`。用例会注册临时用户、创建机构、预约、图片及会话，勿使用业务库。详见 [消息中心验收](../docs/消息中心开发实施方案.md)。
+
 ### 高德地图配置
 
 1. 在高德开放平台创建 **Web 端（JS API）** 应用，配置实际访问域名白名单。将 JS API Key 放入前端构建环境的 `VITE_AMAP_KEY`；该 Key 会随应用交付给浏览器。**安全密钥**只用于代理，不添加 `VITE_` 前缀，不提交到仓库。

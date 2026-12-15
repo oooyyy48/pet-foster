@@ -16,6 +16,12 @@ import FavoriteToggle from '@/features/community/FavoriteToggle.vue'
 import ReviewList from '@/features/community/ReviewList.vue'
 import { institutionDetail } from './api'
 
+import { useMessages } from '@/features/messages/message.store'
+import { useSessionStore } from '@/features/auth/session.store'
+import { loginTarget } from '@/app/router/access'
+
+const messages = useMessages()
+const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => route.params.id)
@@ -72,7 +78,13 @@ function search() {
               <h1>{{ data.name }}</h1>
               <p class="address"><MapPin :size="17" aria-hidden="true" />{{ data.address }}</p>
             </div>
-            <FavoriteToggle :key="data.id" :id="data.id" />
+            <div v-if="!session.account || session.account.role === 'CUSTOMER'" class="contact-actions">
+              <button class="button button-primary" type="button"
+                @click="session.account ? messages.show({ institutionId: data.id }) : router.push(loginTarget(route.fullPath))">
+                <MessageSquareText :size="16" />联系机构
+              </button>
+              <FavoriteToggle :key="data.id" :id="data.id" />
+            </div>
           </header>
           <div class="overview">
             <EnvironmentGallery :key="data.id" :images="data.environmentImages" :name="data.name" />
@@ -145,7 +157,15 @@ function search() {
   animation: detail-skeleton-sweep 1.45s ease-in-out .14s 3;
 }
 .detail-title { inline-size: min(16rem, 48%); block-size: 2.5rem; }
-.detail-action { inline-size: 9.5rem; block-size: 44px; }
+.contact-actions { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; width: min(18.75rem, 100%); align-items: start; gap: .65rem; }
+.contact-actions > :last-child { grid-column: 2; }
+.contact-actions > .button { gap: .45rem; }
+@media (max-width: 410px) {
+  .contact-actions { gap: .45rem; }
+  .contact-actions > .button { padding-inline: .5rem; font-size: .875rem; }
+}
+@media (max-width: 360px) { .contact-actions > .button svg { display: none; } }
+.detail-action { inline-size: min(18.75rem, 100%); block-size: 44px; }
 .detail-meta { inline-size: min(14rem, 68%); }
 .detail-reveal-enter-active { transition: opacity .24s ease-out, transform .28s cubic-bezier(.22, 1, .36, 1); }
 .detail-reveal-enter-from { opacity: 0; transform: translateY(.35rem); }

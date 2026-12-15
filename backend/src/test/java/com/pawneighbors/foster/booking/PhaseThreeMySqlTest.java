@@ -82,7 +82,17 @@ class PhaseThreeMySqlTest {
         assertThat(ok("POST", messages, customer.token(), message, 200).path("id")).isEqualTo(sent.path("id"));
         assertThat(ok("GET", messages, staff.token(), null, 200).get(0).path("own").asBoolean()).isFalse();
         assertError("GET", messages, customer().token(), null, 404, "NOT_FOUND");
-        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE event_key=?", "order:message:" + sent.path("id").asString())).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox WHERE event_key=?", "order:message:" + sent.path("id").asString())).isZero();
+        String channel = sent.path("channelId").asString();
+        assertThat(ok("GET", "/messages/unread-count", staff.token(), null, 200).path("chat").asLong()).isOne();
+        ok("PATCH", "/chat/channels/" + channel + "/read", staff.token(), Map.of("messageIds", List.of(sent.path("id").asString())), 200);
+        assertThat(ok("GET", "/messages/unread-count", staff.token(), null, 200).path("chat").asLong()).isZero();
+        ok("POST", "/chat/messages/" + sent.path("id").asString() + "/recall", staff.token(), null, 404);
+        ok("POST", "/chat/messages/" + sent.path("id").asString() + "/recall", customer.token(), null, 200);
+        assertThat(ok("GET", messages, staff.token(), null, 200).get(0).path("recalled").asBoolean()).isTrue();
+        var older = ok("POST", messages, customer.token(), Map.of("requestId", "older", "content", "历史记录"), 200);
+        db.update("UPDATE order_message SET created_at=CURRENT_TIMESTAMP(3)-INTERVAL 2 MINUTE WHERE id=?",older.path("id").asLong());
+        ok("POST", "/chat/messages/" + older.path("id").asString() + "/recall", customer.token(), null, 409);
 
         db.update("UPDATE foster_order SET confirmation_deadline_at=UTC_TIMESTAMP(3)+INTERVAL 10 MINUTE WHERE id=?", id);
         outbox.remindUpcomingOrderDeadlines();

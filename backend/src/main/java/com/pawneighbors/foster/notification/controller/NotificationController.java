@@ -28,8 +28,13 @@ public class NotificationController {
     public ApiResponse<PageResult<NotificationResponse>> list(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
             @RequestParam(defaultValue = "20") @Positive @Max(100) long pageSize,
-            @RequestParam(defaultValue = "false") boolean unreadOnly) {
-        return ApiResponse.success(notifications.list(actor.id(), page, pageSize, unreadOnly));
+            @RequestParam(defaultValue = "false") boolean unreadOnly, @RequestParam(required=false) String category) {
+        return ApiResponse.success(notifications.list(actor.id(), page, pageSize, unreadOnly,category));
+    }
+
+    @PatchMapping("/read-all")
+    public ApiResponse<Integer> readAll(@AuthenticationPrincipal CurrentActor actor) {
+        return ApiResponse.success(notifications.readAll(actor.id()));
     }
 
     @GetMapping("/unread-count")

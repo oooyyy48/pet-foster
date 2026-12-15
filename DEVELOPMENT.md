@@ -16,7 +16,7 @@
 
 ### 1.2 本期范围
 
-本期交付包括用户、机构、管理员三端核心页面和接口，MySQL 数据库，JWT 登录与角色授权，本地文件上传，平台内模拟钱包，数据库通知，LangGraph4j + LangChain4j + DeepSeek 客服图，初始化演示数据和测试说明。短信、真实支付、真实提现、微服务拆分、复杂营销、原生移动端不纳入 MVP。
+本期交付包括用户、机构、管理员三端核心页面和接口，MySQL 数据库，JWT 登录与角色授权，本地文件上传，平台内模拟钱包，统一消息中心，LangGraph4j + LangChain4j + DeepSeek 客服图，初始化演示数据和测试说明。短信、真实支付、真实提现、微服务拆分、复杂营销、原生移动端不纳入 MVP。
 
 ## 2. 技术方案
 
@@ -168,12 +168,14 @@ PENDING_CONFIRMATION -> AWAITING_PAYMENT -> CONFIRMED -> CHECKED_IN -> COMPLETED
 | `complaint` | 订单、提交人、问题分类、说明、状态、处理结论和处理人 |
 | `notification` | 接收账号、类别、标题、内容、关联业务 ID、已读状态、创建时间 |
 | `assistant_knowledge` | 问题/答案、分类、启用状态、更新时间；作为 AI 客服检索上下文 |
+| `chat_conversation` / `chat_channel` | 客户与机构唯一，咨询和每笔预约分频道 |
+| `order_message` / `chat_read_state` / `chat_message_media` | 幂等消息、逐条阅读与共享进度、撤回和私有图片 |
 | `assistant_conversation` / `assistant_message` | 会话归属用户、消息角色、内容、时间；不得跨用户读取，是面向产品的聊天历史 |
 | `assistant_run_log` | 会话 ID、图运行 ID、意图/分支、开始结束时间、结果状态、失败类别、耗时和模型标识；不保存 API Key 或完整提示词 |
 | LangGraph4j checkpoint 存储表 | 由 MySQL checkpoint saver 管理，保存 `thread_id` 对应的图状态快照；作为工作流恢复数据，不代替聊天消息表 |
 | `admin_audit_log` | 管理员账号、操作类型、目标对象、理由、操作时间 |
 
-关键索引：订单号唯一；订单按用户/机构及状态、创建时间建立组合索引；容量表 `(service_id, stay_date)` 唯一；通知按 `(account_id, is_read, created_at)` 查询；收藏和评价使用上述唯一约束；举报按 `(status, created_at, id)` 查询，并保证同一举报人对同一评价同时最多一条待处理记录。外键和删除策略需避免订单、流水引用数据被级联删除。
+关键索引：订单号唯一；订单按用户/机构及状态、创建时间建立组合索引；容量表 `(service_id, stay_date)` 唯一；通知按 `(account_id, read_at, created_at, id)` 查询；收藏和评价使用上述唯一约束；举报按 `(status, created_at, id)` 查询，并保证同一举报人对同一评价同时最多一条待处理记录。外键和删除策略需避免订单、流水引用数据被级联删除。
 
 ## 6. API 约定
 
@@ -201,6 +203,7 @@ PENDING_CONFIRMATION -> AWAITING_PAYMENT -> CONFIRMED -> CHECKED_IN -> COMPLETED
 | `POST /institution/reviews/{id}/reports` | 机构 | 对本人机构的可见评价提交下架申请 |
 | `GET /admin/reviews`、`PATCH /admin/reviews/{id}` | 管理员 | 筛选、下架/恢复评价或驳回举报；下架与恢复重算机构评分并写入审计 |
 | `GET /notifications`、`PATCH /notifications/{id}/read` | 登录用户 | 查看和标记本人通知 |
+| `/chat/**`、`/messages/unread-count`、`/notifications/read-all` | 聊天限客户和机构参与方，通知限本人 | [消息中心接口及验收](./docs/消息中心开发实施方案.md) |
 | `POST /assistant/chat` | 用户 | 运行客服状态图；按意图回答寄养问题、查询本人订单状态或引导至业务/人工流程 |
 | `/admin/institutions/**`、`/admin/refunds/**`、`/admin/complaints/**`、`/admin/reviews/**` | 管理员 | 审核机构、退款、投诉仲裁与评价治理 |
 | `/admin/accounts/**`、`/admin/orders/**`、`/admin/dashboard` | 管理员 | 账号管理、全平台订单查询和统计 |
@@ -271,7 +274,8 @@ MVP 的知识库由管理员维护常见问题、寄养准备、接送流程、�
 ## 9. 文件、通知与统计
 
 - 文件存放在配置的本地目录，数据库保存元数据和相对路径。机构公开环境图使用公开媒体接口，资质、头像和健康媒体通过受保护接口按用途与归属访问。按用途限制扩展名、MIME、大小和每条记录数量。
-- 站内通知在业务事务成功后写入数据库；前端进入通知页或业务页面时轮询未读数量和最新消息，不要求 WebSocket。
+- 业务事务写入通知 Outbox，提交后异步投递，定时扫描恢复失败。每个登录页面以 STOMP 连接 `/api/v1/ws`，通过私有队列同步聊天与通知，断线期间使用 HTTP 补偿。
+- 铃铛统计本人未读通知与对方发来且未读、未撤回的聊天。店员和店长共享聊天已读，各自管理通知。管理员仅使用通知。AI 客服独立运行。
 - 健康异常、订单接单/拒单、支付成功、退款审核和投诉处理产生通知。
 - 看板和报表使用数据库聚合查询，按自然日和明确时区统计。报表金额注明“模拟账务口径”，导出 CSV 时防止公式注入。
 

@@ -1,4 +1,7 @@
 <script setup>
+import { Bell } from 'lucide-vue-next'
+import { useMessages } from '@/features/messages/message.store'
+import { useUnreadStore } from '@/features/notifications/unread.store'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session.store'
@@ -9,6 +12,8 @@ import PublicFooter from './PublicFooter.vue'
 import { headerOffset, homeScroll } from '@/features/landing/home-scroll'
 
 const session = useSessionStore()
+const messages = useMessages()
+const unread = useUnreadStore()
 const route = useRoute()
 const menu = ref(false)
 const toggle = ref()
@@ -97,6 +102,9 @@ async function closeMenu(restoreFocus = false) {
         ><span class="site-nav-label">{{ link.label }}</span></RouterLink>
       </nav>
       <div class="header-actions">
+        <button v-if="session.account && !session.account.mustChangePassword" class="customer-notice" type="button" :aria-label="unread.count ? '通知，' + unread.count + ' 条未读' : '通知'" @click="messages.show()">
+          <Bell :size="20" /><span v-if="unread.count" class="unread-badge">{{ unread.count > 99 ? '99+' : unread.count }}</span>
+        </button>
         <RouterLink v-if="session.account" class="button button-quiet" :to="roleHome[session.account.role]"><span class="site-nav-label">进入工作区</span></RouterLink>
         <RouterLink v-else class="button button-quiet" to="/login"><span class="site-nav-label">登录</span></RouterLink>
         <button ref="toggle" class="button button-quiet menu-toggle" type="button"

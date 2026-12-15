@@ -12,8 +12,6 @@ import com.pawneighbors.foster.institution.mapper.InstitutionMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountIdentityService {
@@ -45,13 +43,6 @@ public class AccountIdentityService {
             throw new BusinessException(ErrorCode.UNAUTHENTICATED);
         }
         return response(account, actor);
-    }
-
-    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-    public boolean canStreamAsStaff(CurrentActor actor) {
-        var current = findSessionActor(actor.id(), actor.credentialVersion());
-        return current != null && !current.mustChangePassword()
-                && actor.staffInstitutionId().equals(current.staffInstitutionId());
     }
 
     AccountResponse response(AccountEntity account, CurrentActor actor) {

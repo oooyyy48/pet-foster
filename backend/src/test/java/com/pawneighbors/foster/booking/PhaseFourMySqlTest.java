@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.pawneighbors.foster.media.job.MediaCleanupJob;
 import com.pawneighbors.foster.notification.job.NotificationDeliveryJob;
 import java.io.IOException;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -46,7 +44,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "foster.jwt.secret=phase-four-for-integration-tests-only",
         "foster.demo-topup-enabled=true", "foster.booking.timeout-job-enabled=false",
-        "foster.notification.delivery-delay=PT1H", "foster.media.cleanup-delay=PT1H"
+        "foster.notification.delivery-delay=PT1H", "foster.notification.immediate=false", "foster.media.cleanup-delay=PT1H"
 })
 class PhaseFourMySqlTest {
     private static final String ADMIN = phone();
@@ -93,10 +91,13 @@ class PhaseFourMySqlTest {
         assertThat(ok("GET", "/institution/staff", ownerToken, null, 200).path("total").asLong()).isEqualTo(2);
         ok("GET", "/institution/dashboard/fulfillment", staffToken, null, 200);
         for (String endpoint : List.of("/institution/staff", "/institution/wallet", "/institution/profile",
-                "/institution/customers", "/institution/reports/orders/export", "/me/recovery-code", "/notifications")) {
+                "/institution/customers", "/institution/reports/orders/export", "/me/recovery-code")) {
             ok("GET", endpoint, staffToken, null, 403);
         }
         ok("PATCH", statusPath, other.token(), Map.of("disabled", true), 404);
+        ok("GET", "/notifications", staffToken, null, 200);
+        ok("GET", "/chat/conversations", staffToken, null, 200);
+        ok("GET", "/chat/conversations", adminToken, null, 403);
         ok("GET", "/institution/orders/" + foreignStay.order(), staffToken, null, 404);
         ok("GET", "/order-conversations/" + foreignStay.order() + "/messages", staffToken, null, 404);
         ok("POST", "/institution/orders/" + foreignStay.order() + "/check-in", staffToken, null, 404);
@@ -136,18 +137,21 @@ class PhaseFourMySqlTest {
 
         var message = ok("POST", conversation, staffToken, Map.of("content", "到店确认", "requestId", UUID.randomUUID().toString()), 200);
         assertThat(message.path("own").asBoolean()).isTrue();
+        ok("POST", "/chat/messages/" + message.path("id").asString() + "/recall", ownerToken, null, 404);
+        ok("POST", "/chat/messages/" + message.path("id").asString() + "/recall", coworker.token(), null, 404);
+        var external = ok("GET", conversation, stay.customer().token(), null, 200).get(0);
+        assertThat(external.path("senderName").asString("")).isEmpty();
+        assertThat(external.path("mine").asBoolean()).isFalse();
         assertThat(ok("GET", conversation, coworker.token(), null, 200).get(0).path("own").asBoolean()).isTrue();
         assertThat(count("SELECT COUNT(*) FROM order_message WHERE order_id=? AND sender_id=?", stay.order(), staff.id())).isEqualTo(1);
 
-        var eventResponse = http.send(request(conversation + "/events", staffToken)
-                .header("Accept", "text/event-stream").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
-        assertThat(eventResponse.statusCode()).isEqualTo(200);
-        try (var reader = new BufferedReader(new InputStreamReader(eventResponse.body(), StandardCharsets.UTF_8))) {
-            assertThat(readEvent(reader)).contains("event:ready");
-            ok("PATCH", statusPath, ownerToken, Map.of("disabled", true), 200);
-            ok("POST", conversation, stay.customer().token(), Map.of("content", "收到", "requestId", UUID.randomUUID().toString()), 200);
-            assertThat(CompletableFuture.supplyAsync(() -> readEvent(reader)).orTimeout(5, java.util.concurrent.TimeUnit.SECONDS).join()).isEmpty();
-        }
+        ok("PATCH", statusPath, ownerToken, Map.of("disabled", true), 200);
+        var reply = ok("POST", conversation, stay.customer().token(), Map.of("content", "收到", "requestId", UUID.randomUUID().toString()), 200);
+        ok("GET", conversation, staffToken, null, 401);
+        assertThat(ok("GET", "/messages/unread-count", ownerToken, null, 200).path("chat").asLong()).isOne();
+        ok("PATCH", "/chat/channels/" + reply.path("channelId").asString() + "/read", coworker.token(),
+                Map.of("messageIds", List.of(reply.path("id").asString())), 200);
+        assertThat(ok("GET", "/messages/unread-count", ownerToken, null, 200).path("chat").asLong()).isZero();
         ok("GET", "/me", staffToken, null, 401);
         ok("PATCH", statusPath, ownerToken, Map.of("disabled", false), 200);
         ok("GET", "/me", staffToken, null, 401);
@@ -182,17 +186,6 @@ class PhaseFourMySqlTest {
         assertThat(count("SELECT COUNT(*) FROM institution_staff_audit WHERE staff_account_id=?", staff.id())).isEqualTo(4);
     }
 
-    private static String readEvent(BufferedReader reader) {
-        try {
-            var event = new StringBuilder();
-            for (String line; (line = reader.readLine()) != null && !line.isBlank();) {
-                event.append(line).append('\n');
-            }
-            return event.toString();
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
-    }
 
     private static void assertNoMoney(JsonNode order) {
         assertThat(order.has("totalAmount")).isFalse();
@@ -437,7 +430,8 @@ class PhaseFourMySqlTest {
         assertThat(count("SELECT COUNT(*) FROM admin_audit_log WHERE action='REVIEW_REPORTS_DISMISSED' AND resource_id=?", reviewId))
                 .isEqualTo(1);
 
-        db.update("UPDATE notification_outbox SET next_attempt_at=UTC_TIMESTAMP(3) WHERE category IN ('REVIEW','REVIEW_REPLY')");
+        db.update("UPDATE notification_outbox SET next_attempt_at='2000-01-01' WHERE account_id IN (?,?) AND category IN ('REVIEW','REVIEW_REPLY')",
+                owner.id(),customer.id());
         delivery.scan();
         assertThat(ok("GET", "/notifications", owner.token(), null, 200).path("items").valueStream()
                 .anyMatch(entry -> entry.path("category").asString().equals("REVIEW"))).isTrue();

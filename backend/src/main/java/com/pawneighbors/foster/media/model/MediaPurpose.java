@@ -3,6 +3,7 @@ package com.pawneighbors.foster.media.model;
 import com.pawneighbors.foster.account.model.AccountRole;
 
 public enum MediaPurpose {
+    CHAT_IMAGE(null),
     AVATAR(AccountRole.CUSTOMER),
     PET_PHOTO(AccountRole.CUSTOMER),
     INSTITUTION_ENVIRONMENT(AccountRole.INSTITUTION),

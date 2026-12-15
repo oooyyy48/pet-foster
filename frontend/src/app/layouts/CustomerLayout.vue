@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Bell, Search, Star } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/session.store'
+import { useMessages } from '@/features/messages/message.store'
 import { useUnreadStore } from '@/features/notifications/unread.store'
 import { site } from '@/shared/config/site'
 import brandMark from '@/shared/assets/brand-mark.webp'
@@ -11,6 +12,7 @@ import { usePageEntrance } from '@/app/router/page-entrance'
 
 const session = useSessionStore()
 const unread = useUnreadStore()
+const messages = useMessages()
 const route = useRoute()
 const router = useRouter()
 const accountName = computed(() => session.account?.nickname || session.account?.phone || '我的账户')
@@ -31,16 +33,11 @@ const navItems = [
     '/account/assistant',
   ].some(prefix => path.startsWith(prefix)) },
 ]
-let pulse
 
 function isActive(item) {
   return item.match(route.path)
 }
 
-function updateUnread() {
-  if (document.hidden) unread.stop()
-  else if (session.account) unread.refresh()
-}
 
 function signOut() {
   session.clear()
@@ -61,18 +58,10 @@ function closeOnEscape(event) {
 watch(() => route.fullPath, () => { menuOpen.value = false })
 
 onMounted(() => {
-  updateUnread()
-  pulse = window.setInterval(updateUnread, 30000)
-  document.addEventListener('visibilitychange', updateUnread)
-  window.addEventListener('focus', updateUnread)
   document.addEventListener('pointerdown', closeOnOutside)
 })
 
 onUnmounted(() => {
-  clearInterval(pulse)
-  unread.stop()
-  document.removeEventListener('visibilitychange', updateUnread)
-  window.removeEventListener('focus', updateUnread)
   document.removeEventListener('pointerdown', closeOnOutside)
 })
 </script>
@@ -104,10 +93,10 @@ onUnmounted(() => {
 
         <div class="customer-header-actions">
           <RouterLink class="button button-primary customer-find-button" :to="{ name: 'institutions' }"><Search :size="16" aria-hidden="true" />找寄养</RouterLink>
-          <RouterLink :aria-label="unread.count ? '通知，' + unread.count + ' 条未读' : '通知'" class="customer-notice" title="通知" :to="{ name: 'customer-notifications' }">
+          <button type="button" :aria-label="unread.count ? '通知，' + unread.count + ' 条未读' : '通知'" class="customer-notice" title="通知" @click="messages.show()">
             <Bell :size="21" aria-hidden="true" />
             <span v-if="unread.count" class="unread-badge" :aria-label="unread.count + ' 条未读'">{{ unread.count > 99 ? '99+' : unread.count }}</span>
-          </RouterLink>
+          </button>
           <div ref="menu" class="customer-account-menu" @keydown.esc="closeOnEscape">
             <button ref="menuButton" class="account-trigger" type="button" :aria-label="accountName + ' 的账户菜单'"
               :aria-expanded="menuOpen" aria-controls="customer-account-links" @click="menuOpen = !menuOpen">

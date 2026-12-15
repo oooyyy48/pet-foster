@@ -1,6 +1,7 @@
 package com.pawneighbors.foster.booking.service;
 
 import com.pawneighbors.foster.booking.entity.FosterOrder;
+import com.pawneighbors.foster.chat.ChatDirectory;
 import com.pawneighbors.foster.booking.mapper.OrderMapper;
 import com.pawneighbors.foster.booking.mapper.OrderStatusHistoryMapper;
 import com.pawneighbors.foster.booking.model.OrderStatus;
@@ -21,9 +22,11 @@ public class OrderStateService {
     private final OrderStatusHistoryMapper history;
     private final GeneratedIdMapper ids;
     private final NotificationOutboxService outbox;
+    private final ChatDirectory chats;
 
     public OrderStateService(OrderMapper orders, OrderStatusHistoryMapper history, GeneratedIdMapper ids,
-                             NotificationOutboxService outbox) {
+                             NotificationOutboxService outbox, ChatDirectory chats) {
+        this.chats = chats;
         this.orders = orders;
         this.history = history;
         this.ids = ids;
@@ -32,7 +35,10 @@ public class OrderStateService {
 
     public void created(long orderId, long institutionOwnerId, CurrentActor actor) {
         history.insert(orderId, null, OrderStatus.PENDING_CONFIRMATION, actor.role().name(), actor.id(), "CREATED", null);
-        outbox.orderChanged(ids.lastInsertId(), institutionOwnerId, orderId, "新寄养预约", "有新的寄养预约等待确认。");
+        long historyId=ids.lastInsertId();
+        outbox.orderChanged(historyId, institutionOwnerId, orderId, "新寄养预约", "有新的寄养预约等待确认。");
+        outbox.fulfillment(historyId,orderId,"新寄养预约","有新的寄养预约等待确认。");
+        chats.attachOrder(orderId);
     }
 
     public FosterOrder transition(FosterOrder order, OrderStatus next, CurrentActor actor, String reasonCode,
@@ -64,7 +70,9 @@ public class OrderStateService {
         if (institutionNotice != null) {
             long recipient = orders.institutionOwner(order.institutionId());
             outbox.orderChanged(eventId, recipient, order.id(), "寄养预约更新", institutionNotice);
+            if (!reasonCode.contains("REFUND")) outbox.fulfillment(eventId,order.id(),"寄养预约更新",institutionNotice);
         }
+        chats.orderChanged(order.id());
         return orders.find(order.id());
     }
 }

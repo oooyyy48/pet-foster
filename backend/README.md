@@ -31,7 +31,7 @@ IntelliJ IDEA 打开仓库根目录后，在 Maven 面板关联 `backend/pom.xml
 
 ## 将已有数据库交给 Flyway
 
-确认 `DB_URL` 指向已有本项目业务表、且没有 `flyway_schema_history` 的数据库，备份后停止旧版服务。使用上面的数据库连接配置，并仅在首次启动启用基线。Flyway 将既有表视作版本 1，再执行 V2 和 V3，补齐账号资料和恢复码字段。已生成的恢复码、凭据版本和已保存的平台配置会保留。
+确认 `DB_URL` 指向已有本项目业务表、且没有 `flyway_schema_history` 的数据库，备份后停止旧版服务。使用上面的数据库连接配置，并仅在首次启动启用基线。Flyway 将既有表视作版本 1，再顺序执行 V2 至 V14。已生成的恢复码、凭据版本和已保存的平台配置会保留。
 
 ```powershell
 $env:SPRING_FLYWAY_BASELINE_ON_MIGRATE = 'true'
@@ -50,7 +50,9 @@ V11 给机构增加坐标系标记，既有经纬度数值不变，初始标记�
 
 V12 增加机构店员账户绑定与员工操作审计。旧机构主账号继续作为唯一店长，无需为既有账号回填；机构、历史订单、结算和钱包归属不变。发布时先备份、应用迁移，并同时更新后端与前端；开放员工创建前确认所有旧后端已停止服务。创建店员后不要回滚到不识别 `staff_institution_id` 的后端，应前向修复。
 
-验证带历史数据的升级时，将 `FOSTER_TEST_UPGRADE_DB_URL` 指向另一个专用空测试库，运行 `.\mvnw.cmd -Dtest=InstitutionStaffMigrationMySqlTest test`；测试先建 V11 并写入测试数据，再迁移至 V12。
+V13 增加评价治理。V14 迁移订单聊天与可还原未读，增设咨询、阅读状态、图片绑定。发布前备份数据库和媒体，停止旧服务写入，在副本验证升级。不要同时运行两版服务。详见 [实施方案及恢复步骤](../docs/消息中心开发实施方案.md)。
+
+验证带历史数据的升级时，将 `FOSTER_TEST_UPGRADE_DB_URL` 指向另一个专用空测试库，运行 `.\mvnw.cmd -Dtest=InstitutionStaffMigrationMySqlTest test`；测试先建 V11 并写入测试数据，依次升级至 V13，写入交错的新旧已读记录，再迁移至 V14。
 
 已审核机构的店长可通过 `GET/POST /api/v1/institution/staff` 管理列表与创建，`PATCH /api/v1/institution/staff/{id}/status` 设置 `{ "disabled": true }` 或恢复，`POST /api/v1/institution/staff/{id}/password-reset` 重置。创建与重置的响应仅当次返回有效期 24 小时的临时密码。店员用手机号在机构入口登录，首次只能查看本人会话及调用 `POST /api/v1/me/password`（`currentPassword`、`newPassword`、`confirmPassword`）；改密后须重新登录。门店停用不解除平台封禁。`/api/v1/me` 与登录响应返回 `institutionRole`、`institutionId`、`permissions`、`mustChangePassword`。店员的订单列表、详情与操作响应不包含价格和退款规则快照。
 
@@ -60,7 +62,7 @@ V7 增加接单截止时间与宠物日期冲突查询索引，迁移时为已�
 
 预约网页提交时回传报价的 `quoteRevision`，价格或退款规则变化会返回 `QUOTE_CHANGED` 并重新报价。旧接口调用仍可省略该字段。同一宠物的有效预约不能有日期重叠，离店当天可开始下一笔预约。续住沿用原套餐与宠物，从原离店日创建一笔关联订单，按当时价格单独确认和支付。
 
-V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分配为五项权限，V10 对新预约记录疫苗及特殊照护说明快照。站长可在「账号管理」授予或撤销异常订单处置、退款审核、机构审核、投诉仲裁和提现审核权限。聊天正文限订单双方查看，在线页面用 SSE 接收新消息信号并按消息编号增量补取。管理看板的「预约对账与投递状态」提供只读检查。后端默认每十分钟巡检一次，有异常时写入日志。
+V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分配为五项权限，V10 对新预约记录疫苗及特殊照护说明快照。站长可在「账号管理」授予或撤销异常订单处置、退款审核、机构审核、投诉仲裁和提现审核权限。V14 统一咨询和预约聊天，原订单消息 GET、POST 仍可用。实时信号走 STOMP 私有队列。管理看板的「预约对账与投递状态」提供只读检查。后端默认每十分钟巡检一次，有异常时写入日志。
 
 用户登录后须生成一次性恢复码。升级前已获批旧重置且原密码已被覆盖的账号，需要由运营方核验身份后单独处理。
 
@@ -156,7 +158,7 @@ Flyway V5 增加费率、结算和机构账务表。此前完结的订单保留�
 
 评价默认展示，机构可申请下架，管理员处理后再决定隐藏或恢复。隐藏评价不进入公开列表，机构端仍可查看下架原因；评分总数、总分和平均分由已展示评价重算。新评价、机构回复与评价举报分别写入通知待投递任务，机构端和订单用户可从通知跳转回评价或订单。
 
-通知默认每 5 秒投递，可配置 `NOTIFICATION_DELIVERY_DELAY` 和 `NOTIFICATION_DELIVERY_ENABLED`。发送失败后按退避时间重试，收件箱对同一任务只保存一条。未绑定上传默认保留 24 小时，清理任务每 10 分钟运行，可配置 `MEDIA_UNBOUND_TTL`、`MEDIA_CLEANUP_DELAY` 与 `MEDIA_CLEANUP_ENABLED`。文件删除失败保留待清理状态以便后续重试。
+业务事务提交后立即触发异步通知投递。定时任务默认每 5 秒扫描一次待投递和失败任务，可配置 `NOTIFICATION_DELIVERY_DELAY` 和 `NOTIFICATION_DELIVERY_ENABLED`。发送失败后按退避时间重试，收件箱对同一任务只保存一条。未绑定上传默认保留 24 小时，清理任务每 10 分钟运行，可配置 `MEDIA_UNBOUND_TTL`、`MEDIA_CLEANUP_DELAY` 与 `MEDIA_CLEANUP_ENABLED`。文件删除失败保留待清理状态以便后续重试。
 
 ## 阶段 5 接口
 
@@ -238,3 +240,11 @@ $env:FOSTER_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:33319/pet_foster'
 应用使用 LangGraph4j 1.8.27 的 `langgraph4j-mysql-saver` 和 LangChain4j `langchain4j-open-ai` 1.23.0。`assistant-compat` Maven profile 额外运行阶段 1 的依赖往返测试。主业务可在未配置模型时启动。测试用本地 HTTP 替身验证 Chat Completions 请求与响应，用 MySQL 验证实际的图中断、存取和恢复。
 
 `MysqlSaver.builder().dataSource(...).createOption(CreateOption.CREATE_IF_NOT_EXISTS).build()` 初始化两张 checkpoint 表及索引，读取既有表可用 `CREATE_NONE`。已验证通过同一 `threadId` 加载持久化状态，并在新建图和 saver 实例后使用 `GraphInput.resume()` 继续执行。阶段 6 集成测试覆盖业务会话、模型错误降级、子进程中断恢复和关闭会话清理。真实 DeepSeek 连接需在注入凭据后验收。 [分阶段开发方案](../开发方案.md)
+
+## 统一消息中心
+
+Spring 内置代理适用于单实例。将浏览器源（含端口）加入 `CORS_ALLOWED_ORIGINS`，生产使用 HTTPS/WSS。[反向代理示例](../frontend/deploy/messages.nginx.conf) 需放在站点 server 中。无需 Redis。握手路径为 `/api/v1/ws`，登录 JWT 仅通过 STOMP CONNECT 的 Authorization 传输。订阅 `/user/queue/messages`，发送到 `/app/messages`。禁止记录连接帧、聊天正文与授权头。
+
+- 查询和补偿发送使用 `/api/v1/chat`，新旧入口复用 ChatService。媒体仍走 `/api/v1/media`，上传用途为 CHAT_IMAGE。
+- `/api/v1/messages/unread-count` 返回 count、notifications、chat，旧 notifications/unread-count 只统计业务通知。通知可传 category，PATCH notifications/read-all 只影响当前账号。
+- 在独立 MySQL 里为 `FOSTER_TEST_DB_URL` 和 `FOSTER_TEST_UPGRADE_DB_URL` 分别准备空库，再执行 `mvn test`。不要把测试变量指向业务库。

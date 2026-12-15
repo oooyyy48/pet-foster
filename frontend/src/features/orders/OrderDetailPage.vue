@@ -26,7 +26,7 @@ import { exceptions, orderExceptions } from './exceptions'
 import OrderActionDialog from './OrderActionDialog.vue'
 import OrderSnapshot from './OrderSnapshot.vue'
 import OrderStatusBadge from './OrderStatusBadge.vue'
-import OrderConversation from './OrderConversation.vue'
+import { useMessages } from '@/features/messages/message.store'
 import AdminOrderActions from './AdminOrderActions.vue'
 import PetCard from '@/features/customer-profile/PetCard.vue'
 import PetPhoto from '@/features/customer-profile/PetPhoto.vue'
@@ -38,6 +38,7 @@ const route = useRoute()
 const router = useRouter()
 const role = computed(() => route.meta.orderRole)
 const session = useSessionStore()
+const messages = useMessages()
 const staffView = computed(() => role.value === 'institution' && isInstitutionStaff(session.account))
 const id = computed(() => route.params.id)
 const resource = computed(() => [role.value, id.value])
@@ -142,6 +143,7 @@ const quickAnchors = computed(() => {
 
 watch(() => [order.value?.id, route.hash, id.value, detail.pending.value], async ([loadedId, hash, currentId, pending]) => {
   if (loadedId !== currentId || pending || !['#health-records', '#order-actions', '#order-conversation', '#order-review', '#order-timeline'].includes(hash)) return
+  if (hash === '#order-conversation' && role.value !== 'admin') return messages.show({ orderId: currentId })
   if (hash === '#health-records' && !canShowHealth.value) return
   await nextTick()
   if (route.params.id !== currentId || route.hash !== hash) return
@@ -548,8 +550,9 @@ async function submit() {
           </div>
         </nav>
 
-        <OrderConversation :key="'messages-' + order.id + (route.hash === '#order-conversation')"
-          :id="order.id" :time-zone="order.timeZone" :highlighted="route.hash === '#order-conversation'" />
+        <button type="button" id="order-conversation" class="button button-primary" @click="messages.show({ orderId: order.id })">
+          {{ role === 'customer' ? '联系机构' : '联系客户' }}
+        </button>
 
         <section v-if="pet" class="order-card order-pet-section" aria-labelledby="order-pet-heading" data-page-enter="body">
           <button type="button" class="collapse-trigger" :aria-expanded="petSectionOpen" @click="petSectionOpen = !petSectionOpen">

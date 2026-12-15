@@ -126,7 +126,7 @@ test('staff sees operational routes only and gets signed out after revocation', 
   await expect(nav.getByRole('link', { name: '寄养预约' })).toBeVisible()
   await expect(nav.getByRole('link', { name: '账号安全' })).toBeVisible()
   await expect(nav.getByRole('button', { name: '报表与财务' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: '通知' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '通知' })).toBeVisible()
   await page.goto('/institution/staff')
   await expect(page).toHaveURL('/403')
   await page.goto('/institution/orders')

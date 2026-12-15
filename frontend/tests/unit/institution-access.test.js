@@ -6,7 +6,7 @@ describe('institution staff access', () => {
   const staff = { role: 'INSTITUTION', institutionRole: 'STAFF', permissions: ['FULFILLMENT'] }
 
   it('keeps fulfillment and own security accessible but excludes manager routes', () => {
-    for (const route of ['institution-dashboard', 'institution-orders', 'institution-order', staffAccountRoute]) {
+    for (const route of ['institution-dashboard', 'institution-orders', 'institution-order', 'institution-notifications', staffAccountRoute]) {
       expect(canUseInstitutionRoute(staff, route)).toBe(true)
       expect(canUseInstitutionRoute({ ...staff, mustChangePassword: true }, route)).toBe(route === staffAccountRoute)
     }
