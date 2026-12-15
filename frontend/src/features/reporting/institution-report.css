@@ -1,0 +1,53 @@
+.order-report .book-filters .book-switch { margin-right: auto; }
+.report-skeleton { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.report-skeleton div { min-height: 7rem; background: linear-gradient(110deg, #fff 30%, #ebf1eb 50%, #fff 70%) 0 0 / 220% 100%; }
+.report-skeleton div:last-child { grid-column: 1 / -1; min-height: 22rem; }
+@container (max-width: 40rem) { .report-skeleton { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: no-preference) {
+  .report-skeleton div { animation: report-load 1.4s linear infinite; }
+}
+@keyframes report-load { to { background-position: -180% 0; } }
+.report-insights { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 29%); gap: var(--gap); }
+.report-plot, .report-amounts { padding: var(--pad); }
+.report-plot { display: grid; grid-template-rows: auto 1fr; min-height: 22rem; }
+.report-plot .report-chart { height: clamp(13rem, 21cqi, 17.5rem); }
+.report-plot .report-chart-reading { margin: 0; min-height: 1.25rem; }
+.report-amounts { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+.report-amounts h2, .report-amounts dt, .report-amounts dl > div { display: flex; align-items: center; gap: .5rem; }
+.report-amounts h2 span { font-size: .76rem; margin-left: auto; color: #d4ebd8; }
+.report-amounts dl, .report-amounts dd { margin: 0; }
+.report-amounts dl > div { justify-content: space-between; flex-wrap: wrap; padding-block: .48rem; }
+.report-amounts dt { font-size: .85rem; color: #e0efe4; }
+.report-amounts dd { font-size: 1.06rem; font-weight: 650; }
+.report-amounts .report-net { display: block; border-bottom: 1px solid #ffffff3d; padding: 0 0 1.1rem; margin-bottom: .6rem; }
+.report-net dd { font-size: clamp(1.65rem, 2.75cqi, 2.4rem); line-height: 1.25; margin-top: .4rem; letter-spacing: -.015em; }
+.report-amounts .money-amount { white-space: normal; }
+.report-amounts p { font-size: .8rem; color: #d5e8db; }
+.report-detail .book-heading { padding: var(--pad); }
+.report-scroll { overflow: auto; max-height: 32rem; border-radius: 0 0 18px 18px; }
+.report-scroll table { border-spacing: 0; border-collapse: separate; width: 100%; font-size: .875rem; text-align: right; white-space: nowrap; }
+.report-scroll :is(td, th) { padding: .85rem var(--pad); border-top: 1px solid var(--line); text-align: right; }
+.report-scroll th:first-child { text-align: left; position: sticky; left: 0; background: white; font-weight: 550; }
+.report-scroll thead th, .report-scroll thead th:first-child { position: sticky; top: 0; background: var(--tint); color: var(--muted); font-size: .8rem; font-weight: 600; z-index: 1; }
+.report-scroll thead th:first-child { z-index: 2; }
+.report-scroll tbody tr:hover > * { background: #f3f9f4; }
+.report-scroll td:last-child { font-weight: 700; }
+@container (max-width: 52rem) {
+  .report-insights { grid-template-columns: minmax(0, 1fr); }
+  .report-amounts dl { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: .5rem; align-items: center; }
+  .report-amounts dl > div { display: grid; gap: .3rem; border: 0; padding: 0; margin: 0; }
+  .report-net dd { margin-top: 0; }
+  .order-report .book-filters { justify-content: space-between; }
+  .order-report .book-filters .book-range { flex: 1 1 20rem; }
+  .order-report .book-filters .book-switch { width: 100%; }
+  .report-scroll :is(td, th) { padding: .75rem; }
+}
+@container (max-width: 32rem) {
+  .order-report > header .book-actions { width: 100%; }
+  .order-report > header .button { flex: 1; padding-inline: .5rem; }
+  .report-amounts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-amounts .report-net { grid-column: 1 / -1; margin-bottom: .5rem; }
+  .report-plot .book-switch { width: 100%; }
+  .report-plot .chart-legend { gap: .1rem; }
+  .report-plot .chart-legend button { padding-inline: .25rem; }
+}

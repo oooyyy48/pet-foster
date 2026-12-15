@@ -5,6 +5,7 @@ export const getLedger = (params, signal) => http.get('/wallet/ledger', { params
 export const getTopupInstitutions = (signal) => http.get('/wallet/institutions', { signal })
 export const getInstitutionBalance = (signal) => http.get('/institution/wallet', { signal })
 export const getInstitutionLedger = (params, signal) => http.get('/institution/wallet/ledger', { params, signal })
+export const getInstitutionWithdrawals = (params, signal) => http.get('/institution/wallet/withdrawals', { params, signal })
 export const submitWithdrawal = (data, signal) => http.post('/institution/wallet/withdrawals', data, { signal })
 export const getFinanceInstitutions = (signal) => http.get('/admin/finance/institutions', { signal })
 export const getPlatformLedger = (params, signal) => http.get('/admin/finance/ledger', { params, signal })

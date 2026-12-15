@@ -102,8 +102,9 @@ public interface InstitutionFinanceMapper {
             LEFT JOIN foster_order o ON o.id = s.order_id
             LEFT JOIN institution_withdrawal w ON w.id = t.withdrawal_id
             WHERE t.institution_id = #{institution}
+            <if test="orderNo != ''">AND LOCATE(LOWER(#{orderNo}), LOWER(o.order_no)) &gt; 0</if>
             """ + DATES + " ORDER BY t.created_at DESC, t.id DESC </script>")
-    IPage<Entry> ledger(IPage<Entry> page, long institution, FinancePeriod period);
+    IPage<Entry> ledger(IPage<Entry> page, long institution, FinancePeriod period, String orderNo);
 
     String SETTLEMENT_FILTER = """
             WHERE 1 = 1

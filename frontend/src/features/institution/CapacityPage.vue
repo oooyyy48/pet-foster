@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { useRead, useWrite } from '@/shared/composables/request'
 import { dateInZone } from '@/shared/lib/fields'
 import ReadState from '@/shared/ui/ReadState.vue'
@@ -12,6 +12,8 @@ import {
   addDays, addMonths, buildWindowDays, clampRange, daysBetween, formatDayLong, formatRange, groupIntervals,
   monthCells, monthKey, monthLabel, nextGap, selectionSummary, startOfMonth,
 } from './capacity-model'
+import { listQuery, maxCapacity } from './service-model'
+import './packages.css'
 import './capacity.css'
 
 const route = useRoute()
@@ -264,7 +266,7 @@ const canApply = computed(() => {
   if (mode.value === 'open') return selectionStats.value.unopened > 0
   if (amount.value === '' || amount.value === null) return false
   const value = Number(amount.value)
-  return Number.isInteger(value) && value >= 0
+  return Number.isInteger(value) && value >= 0 && value <= maxCapacity
 })
 
 const applyLabel = computed(() => {
@@ -315,9 +317,11 @@ function apply() {
 </script>
 
 <template>
-  <div class="capacity-page">
+  <div class="capacity-page pkg-page">
     <span hidden :data-page-enter-state="serviceError || error ? 'settled' : loadingService || pending ? 'pending' : 'ready'" />
-    <RouterLink class="capacity-back" :to="{ name: 'institution-services' }">返回寄养套餐</RouterLink>
+    <RouterLink class="pkg-back" :to="{ name: 'institution-services', query: listQuery(route.query) }">
+      <ArrowLeft :size="16" aria-hidden="true" />返回寄养套餐
+    </RouterLink>
     <ReadState :pending="loadingService" :error="serviceError" private-resource @retry="reloadService">
       <template v-if="service">
         <header class="capacity-heading" data-page-enter="shell">
@@ -353,7 +357,7 @@ function apply() {
                   <strong>{{ coveragePercent }}%</strong>
                 </div>
                 <div class="capacity-coverage-track" role="progressbar" :aria-valuenow="coveragePercent" aria-valuemin="0" aria-valuemax="100" :aria-label="'档期配置覆盖率 ' + coveragePercent + '%'">
-                  <span :style="{ width: coveragePercent + '%' }"></span>
+                  <span :style="{ transform: 'scaleX(' + coveragePercent / 100 + ')' }"></span>
                 </div>
               </div>
             </section>
@@ -487,7 +491,7 @@ function apply() {
                       <div class="capacity-stepper">
                         <button type="button" aria-label="减少容量" @click="decreaseAmount">−</button>
                         <input id="capacity-amount" v-model.number="amount" type="number" inputmode="numeric" min="0" max="2147483647" step="1" />
-                        <button type="button" aria-label="增加容量" @click="increaseAmount">+</button>
+                        <button type="button" aria-label="增加容量" :disabled="amount >= maxCapacity" @click="increaseAmount">+</button>
                       </div>
                       <p class="capacity-hint">0 表示不可预约；默认容量 {{ service.defaultCapacity }}。</p>
                     </template>

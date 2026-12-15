@@ -3,18 +3,25 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRead } from '@/shared/composables/request'
 import { pageNumber } from '@/shared/lib/fields'
 
-const filterKeys = ['from', 'to', 'institutionId', 'status']
-const values = (query) => Object.fromEntries(filterKeys.map((key) => [key, typeof query[key] === 'string' ? query[key] : '']))
 const present = (query) => Object.fromEntries(Object.entries(query).filter(([, value]) => value))
 
-export function useFinanceLedger(fetch, { defaultStatus = '' } = {}) {
+export function useFinanceLedger(fetch, { defaultStatus = '', institutionWallet = false } = {}) {
   const route = useRoute()
   const router = useRouter()
-  const filters = computed(() => ({ ...values(route.query), status: route.query.status === 'all' ? '' : route.query.status || defaultStatus }))
+  const filters = computed(() => {
+    const field = key => typeof route.query[key] === 'string' ? route.query[key] : ''
+    const dates = { from: field('from'), to: field('to') }
+    if (institutionWallet) {
+      const view = field('view') === 'withdrawals' ? 'withdrawals' : ''
+      return { ...dates, view, orderNo: view ? '' : field('orderNo') }
+    }
+    return { ...dates, institutionId: field('institutionId'), status: field('status') === 'all' ? '' : field('status') || defaultStatus }
+  })
   const draft = reactive({ ...filters.value })
   const params = computed(() => present({ ...filters.value, page: pageNumber(route.query.page) }))
   const result = useRead(params, fetch, { keepDataOnReload: true })
   const visible = ref(null)
+  watch(() => filters.value.view, () => { visible.value = null })
   watch(result.data, (data) => {
     if (data) visible.value = data
   })
@@ -33,7 +40,9 @@ export function useFinanceLedger(fetch, { defaultStatus = '' } = {}) {
   }
 
   async function reset() {
-    Object.assign(draft, { from: '', to: '', institutionId: '', status: defaultStatus })
+    Object.assign(draft, institutionWallet
+      ? { from: '', to: '', orderNo: '' }
+      : { from: '', to: '', institutionId: '', status: defaultStatus })
     await apply()
   }
 

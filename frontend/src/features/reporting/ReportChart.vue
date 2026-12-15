@@ -43,7 +43,13 @@ function seriesStyles(item) {
   const value = !displayedFocus.value || displayedFocus.value === item.key ? 1 : .27
   return {
     itemStyle: { color: item.color, opacity: value, ...(item.type === 'bar' ? { borderRadius: [5, 5, 0, 0] } : {}) },
-    ...(item.type === 'line' ? { lineStyle: { color: item.color, type: item.dashed ? 'dashed' : 'solid', width: 2, opacity: value } } : {}),
+    ...(item.type === 'line' ? {
+      lineStyle: { color: item.color, type: item.dashed ? 'dashed' : 'solid', width: props.platform ? 2 : 2.5, opacity: value },
+      ...(!props.platform && item.key === 'createdOrders' ? {
+        areaStyle: { opacity: value, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [{ offset: 0, color: '#43866230' }, { offset: 1, color: '#43866203' }] } },
+      } : {}),
+    } : {}),
   }
 }
 
@@ -55,7 +61,7 @@ function render(chart, reduced, reset) {
   const motion = chartMotion(reduced, props.days.length, bars.value)
   chart.setOption({
     ...motion,
-    grid: { left: props.platform ? 49 : 62, right: 14, top: 30, bottom: zoom ? 48 : 29 },
+    grid: { left: props.platform ? 49 : props.monetary ? 46 : 32, right: 14, top: 30, bottom: zoom ? 48 : 29 },
     tooltip: {
       trigger: 'axis', renderMode: 'richText', confine: true, transitionDuration: 0,
       axisPointer: { type: bars.value ? 'shadow' : 'line', animation: !reduced,
@@ -66,9 +72,10 @@ function render(chart, reduced, reset) {
         return metric && datum ? `${metric.label}  ${format(datum.metrics[metric.key])}` : ''
       })].filter(Boolean).join('\n'),
     },
-    xAxis: { type: 'category', ...(props.platform ? { axisTick: { show: false }, axisLine: { lineStyle: { color: '#86978c' } } } : {}), data: props.days.map(({ date }) => date), axisLabel: { hideOverlap: true, ...(props.platform ? { color: '#53645b' } : {}), formatter: date => date.slice(5) } },
+    xAxis: { type: 'category', axisTick: { show: false }, axisLine: { lineStyle: { color: props.platform ? '#86978c' : '#a9bcb0' } },
+      data: props.days.map(({ date }) => date), axisLabel: { hideOverlap: true, color: '#53645b', formatter: date => date.slice(5) } },
     yAxis: { type: 'value', name: props.monetary ? '元' : '单', minInterval: props.monetary ? .01 : 1,
-      ...(props.platform ? { splitLine: { lineStyle: { type: 'dashed', color: '#dce5df' } } } : {}),
+      splitLine: { lineStyle: { type: 'dashed', color: '#dce5df' } },
       axisLabel: { formatter: value => Intl.NumberFormat('zh-CN', { notation: 'compact' }).format(value) } },
     dataZoom: [{ id: 'days-window', type: 'slider', show: zoom, height: 16, brushSelect: false,
       ...(resetZoom ? { start: 0, end: 100 } : {}) }],
@@ -77,6 +84,7 @@ function render(chart, reduced, reset) {
       ...motion,
       symbol: item.dashed ? 'diamond' : 'circle', symbolSize: zoom ? 5 : 7, showSymbol: props.platform || !zoom,
       barMaxWidth: 26,
+      smooth: !props.platform && !zoom ? .18 : false, smoothMonotone: 'x',
       ...seriesStyles(item),
       emphasis: { focus: 'series', blurScope: 'coordinateSystem', scale: false,
         itemStyle: { opacity: 1, borderColor: chartFocusInk, borderWidth: 1, shadowBlur: 5, shadowColor: 'rgba(38,61,43,.23)' },

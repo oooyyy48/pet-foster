@@ -17,19 +17,23 @@ const props = defineProps({
 const rows = () => props.query.visible.value?.items || []
 const methodFor = (entry) => topupMethods.find((method) => method.value === entry.topupMethod)
 const typeFor = (entry) => transactionTypes[props.withdrawals ? 'WITHDRAWAL_REQUESTED' : entry.businessType]
-const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction)
+const toneFor = (entry) => {
+  if (props.withdrawals && props.orderRoute === 'institution-order') return 'neutral'
+  return moneyTone(props.withdrawals ? 'OUT' : entry.direction)
+}
 </script>
 
 <template>
   <div class="finance-ledger" :aria-busy="query.pending.value"
     :data-page-enter-state="query.visible.value ? 'ready' : query.pending.value ? 'pending' : 'settled'">
-    <div class="finance-ledger-actions">
+    <div v-if="!$slots.toolbar" class="finance-ledger-actions">
       <span v-if="query.visible.value" class="finance-count">共 <strong>{{ query.visible.value.total }}</strong> 条</span>
       <span v-else class="finance-count">流水记录</span>
       <button type="button" class="button button-quiet finance-inline finance-refresh-btn" :disabled="query.pending.value" @click="query.reload">
         <RefreshCw :size="15" aria-hidden="true" :class="{ 'is-spinning': query.pending.value }" /> 刷新
       </button>
     </div>
+    <slot name="toolbar" />
     <div v-if="query.error.value" class="finance-ledger-message" role="alert">
       <p>{{ query.error.value.message }}</p>
       <button class="button button-quiet" type="button" @click="query.reload">重试</button>
@@ -40,7 +44,9 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
         <span class="finance-skeleton-icon" /><span class="finance-skeleton-bar" /><span class="finance-skeleton-bar is-short" />
       </div>
     </div>
-    <div v-else-if="!query.error.value && !rows().length && !query.pending.value" class="finance-ledger-message finance-empty" role="status">{{ empty }}</div>
+    <div v-else-if="!query.error.value && !rows().length && !query.pending.value" class="finance-ledger-message finance-empty" role="status">
+      <slot name="empty">{{ empty }}</slot>
+    </div>
     <template v-if="rows().length">
       <div class="finance-table">
         <div class="finance-head" aria-hidden="true">
@@ -55,7 +61,7 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
                 <span v-if="methodFor(entry)" class="finance-meta">
                   <component :is="methodFor(entry).icon" :size="14" aria-hidden="true" />{{ methodFor(entry).label }}
                 </span>
-                <RouterLink v-if="entry.orderId && orderRoute" class="finance-meta finance-order-link" :to="{ name: orderRoute, params: { id: entry.orderId } }">
+                <RouterLink v-if="entry.orderId && orderRoute" class="finance-meta finance-order-link" :title="entry.orderNo" :to="{ name: orderRoute, params: { id: entry.orderId } }">
                   {{ entry.orderNo || '关联预约' }}
                 </RouterLink>
               </div>
@@ -69,6 +75,7 @@ const toneFor = (entry) => moneyTone(props.withdrawals ? 'OUT' : entry.direction
             <span class="finance-status" :data-status="entry.status">{{ statuses[entry.status] || entry.status }}</span>
             <details v-if="entry.paidAmount != null" class="finance-row-detail">
               <summary>结算明细</summary>
+              <p v-if="entry.orderNo && orderRoute === 'institution-order'" class="finance-meta">订单号 {{ entry.orderNo }}</p>
               <dl class="finance-breakdown">
                 <div><dt>实付</dt><dd><MoneyAmount :value="entry.paidAmount" /></dd></div>
                 <div><dt>退款</dt><dd><MoneyAmount :value="entry.refundedAmount" /></dd></div>

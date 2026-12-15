@@ -1,0 +1,96 @@
+.institution-wallet .wallet-overview {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 1.5rem; padding: clamp(1.5rem, 3.3cqi, 2.8rem);
+}
+.wallet-overview .account-lines { width: min(70%, 45rem); height: 130%; opacity: .22; mask-image: linear-gradient(90deg, transparent, black 60%); }
+.wallet-overview dl { display: flex; align-items: center; gap: clamp(2rem, 6cqi, 6rem); flex-wrap: wrap; margin: 0; min-width: 0; }
+.wallet-overview dt { display: flex; align-items: center; gap: .5rem; color: #d7eadf; font-size: .92rem; }
+.wallet-overview dd { margin: .7rem 0 0; font-size: clamp(1.85rem, 4cqi, 2.8rem); line-height: 1.2; font-weight: 700; }
+.wallet-overview dl > div + div { border-left: 1px solid #ffffff38; padding-left: clamp(2rem, 5cqi, 5rem); }
+.wallet-overview div + div dd { font-size: clamp(1.45rem, 2.6cqi, 1.95rem); }
+.wallet-overview .money-amount { white-space: normal; }
+.wallet-cta { display: grid; gap: .45rem; }
+.wallet-cta .button.button-primary { background: #e1f4cc; color: #163f30; min-height: 46px; padding-inline: 1.25rem; font-size: .94rem; }
+.wallet-cta .button:not(:disabled):hover { background: white; }
+.wallet-cta .button:focus-visible { outline-color: white; }
+.wallet-cta p { font-size: .82rem; color: #e3f3e6; }
+.wallet-form, .wallet-toolbar { padding: var(--pad); }
+.wallet-form .book-actions { margin-top: 1rem; }
+.wallet-form .field-error { margin-top: .5rem; }
+.wallet-input { position: relative; flex: 1 1 17rem; min-width: 0; max-width: 28rem; }
+.wallet-input span, .wallet-input button { position: absolute; top: 50%; transform: translateY(-50%); }
+.wallet-input span { left: .9rem; font-weight: 700; }
+.books .wallet-input input[inputmode] { font-size: 1rem; padding: .45rem 5.8rem .45rem 2rem; }
+.books .wallet-input input[aria-invalid="true"] { border-color: var(--error); }
+.wallet-input button, .wallet-cancel { background: transparent; color: var(--accent); font-size: .86rem; font-weight: 650; border: 0; cursor: pointer; min-height: 38px; }
+.wallet-input button { right: .4rem; }
+.wallet-cancel { display: grid; place-items: center; width: 38px; border-radius: 9px; }
+.wallet-cancel:hover { background: var(--tint); }
+.wallet-toolbar nav { display: flex; gap: 1.5rem; }
+.wallet-toolbar nav a { position: relative; display: flex; align-items: center; min-height: 42px; font-size: 1.06rem; font-weight: bold; text-decoration: none; color: var(--muted); }
+.wallet-toolbar nav a[aria-current="page"], .wallet-toolbar nav a:hover { color: var(--accent); }
+.wallet-toolbar nav a::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: currentColor; transform: scaleX(0); transition: transform .24s var(--ease); }
+.wallet-toolbar nav a[aria-current="page"]::after { transform: scaleX(1); }
+.wallet-toolbar .book-filters { padding: 0; margin-top: 1.15rem; }
+.wallet-toolbar .book-search { flex: 1 1 11rem; }
+.wallet-history .finance-table, .wallet-history .finance-empty, .wallet-history .finance-skeleton {
+  border: 0; border-top: 1px solid var(--line); margin: 0; border-radius: 0 0 18px 18px; box-shadow: none;
+}
+.wallet-history .finance-ledger { min-height: 0; }
+.wallet-history .finance-ledger-message { padding: var(--pad); }
+.wallet-history .finance-pager { padding: var(--pad); margin: 0; border-top: 1px solid var(--line); }
+.wallet-history .finance-head, .wallet-history .finance-row {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) minmax(8rem, 1fr) minmax(5.75rem, auto);
+  padding-inline: var(--pad);
+}
+.wallet-history .finance-row { padding-block: 1rem; }
+.wallet-history .finance-order-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wallet-history .finance-row-money .finance-meta { flex-wrap: wrap; justify-content: end; gap: .2rem; font-size: .79rem; }
+.wallet-history .finance-meta { font-size: .82rem; }
+.wallet-history .finance-row-detail summary { font-size: .82rem; color: var(--accent); font-weight: 600; }
+.wallet-history .finance-row-detail[open] summary { margin-bottom: .7rem; }
+.wallet-history .finance-breakdown { background: var(--tint); padding: .8rem 1rem; border-radius: 12px; justify-content: space-between; }
+.wallet-history .finance-breakdown dt { font-size: .78rem; }
+.wallet-history .finance-breakdown dd { font-weight: 600; font-size: .9rem; }
+.wallet-history .finance-row-detail p { display: block; }
+.wallet-history .finance-ledger[aria-busy="true"] .finance-table { opacity: .65; }
+.wallet-history .finance-table { transition: opacity .2s; }
+@container (max-width: 51rem) {
+  .wallet-history .finance-head { display: none; }
+  .wallet-history .finance-row { grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: .5rem; }
+  .wallet-history .finance-identity { grid-column: 1; grid-row: 1; }
+  .wallet-history .finance-row-money { grid-column: 2; grid-row: 1; }
+  .wallet-history .finance-status { grid-column: 2; grid-row: 2; }
+  .wallet-history .finance-time, .wallet-history .finance-institution { grid-column: 1; margin-left: 3.15rem; }
+  .wallet-history .finance-time { grid-column: 1 / -1; grid-row: 3; }
+  .wallet-history .finance-institution { grid-row: 2; }
+  .wallet-toolbar .book-search { flex-basis: 100%; }
+  .wallet-toolbar .book-range { flex: 1 1 19rem; }
+  .wallet-overview dl { gap: 1.5rem; }
+  .wallet-overview dl > div + div { padding-left: 1.5rem; }
+}
+@container (max-width: 35rem) {
+  .wallet-cta, .wallet-overview dl { width: 100%; }
+  .wallet-overview dl { justify-content: space-between; gap: 1.1rem; }
+  .wallet-overview dl > div + div { border: 0; padding-left: 0; }
+  .wallet-history .finance-time, .wallet-history .finance-institution, .wallet-history .finance-row-detail { margin-left: 0; }
+  .wallet-history .finance-type-icon { flex-basis: 2rem; height: 2rem; border-radius: 10px; }
+  .wallet-history .finance-identity { gap: .5rem; }
+  .wallet-toolbar nav { gap: 1rem; }
+  .wallet-toolbar nav a { font-size: .96rem; }
+  .wallet-toolbar .book-heading { gap: .45rem; }
+  .wallet-toolbar .book-heading .button { padding-inline: .5rem; }
+  .wallet-input { flex-basis: 100%; max-width: none; }
+  .wallet-form .button { flex: 1; }
+}
+@container (max-width: 20.5rem) {
+  .wallet-history .finance-type-icon { display: none; }
+  .wallet-toolbar .book-heading .book-actions { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .withdraw-enter-active, .withdraw-leave-active { transition: transform .24s var(--ease), opacity .18s; }
+  .withdraw-enter-from, .withdraw-leave-to { opacity: 0; transform: translateY(-6px); }
+  .wallet-history details[open] .finance-breakdown { animation: breakdown-in .24s var(--ease); }
+  .wallet-toolbar .rotating { animation: finance-spin 1s linear infinite; }
+}
+@keyframes breakdown-in { from { opacity: 0; transform: translateY(-4px); } }

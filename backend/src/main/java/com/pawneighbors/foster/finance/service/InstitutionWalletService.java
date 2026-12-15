@@ -59,10 +59,10 @@ public class InstitutionWalletService {
                 wallet == null ? "0.00" : amount(wallet.frozenBalance()), "CNY", institution.timeZone());
     }
 
-    public PageResult<FinanceResponses.Entry> ledger(CurrentActor actor, long page, LocalDate from, LocalDate to) {
+    public PageResult<FinanceResponses.Entry> ledger(CurrentActor actor, long page, LocalDate from, LocalDate to, String orderNo) {
         var institution = institutions.getOwned(actor);
         return entries(finance.ledger(new Page<>(page, PAGE_SIZE), institution.id(),
-                FinancePeriod.of(from, to, ZoneId.of(institution.timeZone()))));
+                FinancePeriod.of(from, to, ZoneId.of(institution.timeZone())), orderNo == null ? "" : orderNo.strip()));
     }
 
     public PageResult<FinanceResponses.Withdrawal> withdrawals(CurrentActor actor, long page, LocalDate from, LocalDate to) {

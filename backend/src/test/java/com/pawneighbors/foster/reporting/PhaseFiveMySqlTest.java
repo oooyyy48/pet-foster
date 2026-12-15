@@ -480,6 +480,14 @@ class PhaseFiveMySqlTest {
             assertThat(institutionLedger.path("items").size()).isEqualTo(6);
             assertThat(institutionLedger.path("total").asInt()).isEqualTo(8);
             assertThat(institutionLedger.path("items").get(0).path("reviewNote").asText()).isEqualTo("已模拟到账");
+            var older = ok("GET", "/institution/wallet/ledger?page=2&" + range, owner, null, 200);
+            String orderNo = older.path("items").get(0).path("orderNo").asString();
+            String lookup = "/institution/wallet/ledger?" + range + "&orderNo=" + orderNo.substring(3).toUpperCase(java.util.Locale.ROOT);
+            var matches = ok("GET", lookup, owner, null, 200);
+            assertThat(matches.path("total").asInt()).isEqualTo(1);
+            assertThat(matches.path("items").get(0).path("orderNo").asString()).isEqualTo(orderNo);
+            assertThat(ok("GET", lookup, otherShop.owner().token(), null, 200).path("total").asInt()).isZero();
+            assertThat(ok("GET", "/institution/wallet/ledger?orderNo=_", owner, null, 200).path("total").asInt()).isZero();
             var customerLedger = ok("GET", "/wallet/ledger?pageSize=20", client, null, 200);
             assertThat(customerLedger.path("items").size()).isEqualTo(6);
             db.update("""

@@ -14,7 +14,17 @@ export const reviewDetail = (id, signal) => http.get(reviewBase + '/' + id, { si
 export const decideReview = (id, data, signal) => http.patch(reviewBase + '/' + id, data, { signal })
 
 const serviceBase = '/institution/services'
-export const listServices = (page, archived, signal) => http.get(serviceBase, { params: { page, archived }, signal })
+// The list endpoint only filters by archive state. Read each page once per view
+// so the overview and the local search always cover the same set of packages.
+export async function listServices(archived, signal) {
+  const items = new Map()
+  for (let page = 1; ; page++) {
+    const result = await http.get(serviceBase, { params: { page, pageSize: 100, archived }, signal })
+    for (const item of result.items) items.set(item.id, item)
+    if (!result.items.length || page * result.pageSize >= result.total) break
+  }
+  return [...items.values()]
+}
 export const getService = (id, signal) => http.get(serviceBase + '/' + id, { signal })
 export const saveService = (id, data, signal) => id
   ? http.put(serviceBase + '/' + id, data, { signal })

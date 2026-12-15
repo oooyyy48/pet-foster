@@ -11,6 +11,7 @@ import com.pawneighbors.foster.security.principal.CurrentActor;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,8 +40,9 @@ public class InstitutionWalletController {
     public ApiResponse<PageResult<FinanceResponses.Entry>> ledger(@AuthenticationPrincipal CurrentActor actor,
             @RequestParam(defaultValue = "1") @Positive @Max(100000) long page,
             @RequestParam(required = false) @DateTimeFormat(iso = DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DATE) LocalDate to) {
-        return ApiResponse.success(wallet.ledger(actor, page, from, to));
+            @RequestParam(required = false) @DateTimeFormat(iso = DATE) LocalDate to,
+            @RequestParam(required = false) @Size(max = 64) String orderNo) {
+        return ApiResponse.success(wallet.ledger(actor, page, from, to, orderNo));
     }
 
     @GetMapping("/withdrawals")
