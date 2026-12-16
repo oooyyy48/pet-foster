@@ -75,7 +75,7 @@ function previewLabel(queue, item) {
             <ul v-if="snapshot.todos[queue.preview]?.length">
               <li v-for="entry in snapshot.todos[queue.preview]" :key="entry.id">
                 <RouterLink :to="{ name: queue.detail, params: { id: entry.id }, query: queue.query }">
-                  <span>{{ previewLabel(queue, entry) }}</span><ArrowUpRight :size="13" aria-hidden="true" />
+                  <span :class="{ 'record-number': queue.preview === 'refunds' }">{{ previewLabel(queue, entry) }}</span><ArrowUpRight :size="13" aria-hidden="true" />
                 </RouterLink>
                 <p>
                   <template v-if="queue.preview === 'complaints'">{{ complaintStatuses[entry.status] }} · 未结 </template>

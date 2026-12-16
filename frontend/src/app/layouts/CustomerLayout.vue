@@ -360,11 +360,6 @@ onUnmounted(() => {
   padding: clamp(1.6rem, 4vw, 3.3rem) 0 5rem;
 }
 
-.customer-main :deep(h1) {
-  font-size: clamp(1.7rem, 3vw, 2.15rem);
-  letter-spacing: -.025em;
-}
-
 .customer-main :deep(.page-heading) { align-items: center; }
 
 .customer-bottom-nav { display: none; }
@@ -430,7 +425,6 @@ onUnmounted(() => {
   .customer-find-button { min-height: 38px; padding-inline: .72rem; font-size: .82rem; }
   .customer-notice { margin: 0; }
   .customer-main { width: calc(100% - 1.25rem); padding-top: 1.3rem; }
-  .customer-main :deep(h1) { font-size: 1.65rem; }
 }
 @media (max-width: 360px) {
   .customer-find-button svg { display: none; }

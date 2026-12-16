@@ -6,8 +6,14 @@ import { loginTarget } from './app/router/access'
 import { useSessionStore } from './features/auth/session.store'
 import { useInstitutionProfile } from './features/institution/profile.store'
 import { configureSession } from './shared/api/http'
+import '@fontsource-variable/noto-sans-sc'
+import '@fontsource/ma-shan-zheng/400.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource/ibm-plex-mono/latin-600.css'
 import './shared/styles/base.css'
 import './shared/styles/workflows.css'
+import './shared/styles/role-typography.css'
 
 const app = createApp(App)
 const pinia = createPinia()

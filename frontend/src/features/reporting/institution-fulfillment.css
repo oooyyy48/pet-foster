@@ -39,8 +39,7 @@
   gap: .5rem;
 }
 .desk-heading { justify-content: space-between; flex-wrap: wrap; margin-bottom: .25rem; }
-.desk-heading h1 { font-size: clamp(1.48rem, 2.8cqi, 1.85rem); }
-.desk-date, .desk-sync { color: var(--muted); font-size: .81rem; }
+.desk-date, .desk-sync { color: var(--muted); }
 .desk-date { margin-top: .45rem; min-height: 1.35rem; }
 .desk-date time + span { border-left: 1px solid #c5cec6; padding-left: .6rem; line-height: 1; }
 .desk-sync { gap: 1rem; }
@@ -79,7 +78,7 @@
 }
 .queue-arrow { margin-left: auto; color: #76847b; }
 .queue-value { gap: .75rem; flex-wrap: wrap; }
-.queue-value strong { font-size: clamp(1.9rem, 3.5cqi, 2.45rem); line-height: 1.1; }
+.queue-value strong { font-size: 2.25rem; line-height: 1.222; font-weight: 700; letter-spacing: normal; }
 .queue-mark {
   position: absolute; z-index: -1; right: 4%; bottom: -10px;
   transform: rotate(-18deg); opacity: 0; fill: currentColor; stroke: none;
@@ -102,7 +101,6 @@
 .desk-content { display: grid; grid-template-columns: minmax(0, 1fr) clamp(19rem, 31%, 25rem); align-items: start; gap: var(--gap); }
 .desk-panel { padding: var(--pad); min-width: 0; }
 .desk-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
-.desk-panel h2 { font-size: 1.05rem; }
 .shortcuts div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-top: 1rem; }
 .shortcuts a {
   min-height: 46px;
@@ -126,7 +124,7 @@
   padding-bottom: 1.05rem;
   border-bottom: 1px solid var(--line);
 }
-.task-head h2 { font-size: 1.12rem; scroll-margin-top: calc(var(--workspace-toolbar) + 1.5rem); }
+.task-head h2 { scroll-margin-top: calc(var(--workspace-toolbar) + 1.5rem); }
 .task-head h2 svg { color: var(--accent); }
 .task-head h2 span {
   font-size: .78rem; background: var(--accent-soft); color: var(--accent);

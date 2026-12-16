@@ -227,7 +227,7 @@ function search() {
             </div>
           </div>
           <dl class="order-facts">
-            <div><dt>订单号</dt><dd class="tabular">{{ order.orderNo }}</dd></div>
+            <div><dt>订单号</dt><dd class="record-number">{{ order.orderNo }}</dd></div>
             <div><dt>套餐</dt><dd>{{ order.serviceName }}</dd></div>
             <div><dt>寄养日期</dt><dd>{{ order.checkIn }} 至 {{ order.checkOut }} · {{ order.nights }} 晚</dd></div>
             <div><dt>订单金额</dt><dd class="money-value"><MoneyAmount :value="order.totalAmount" /></dd></div>

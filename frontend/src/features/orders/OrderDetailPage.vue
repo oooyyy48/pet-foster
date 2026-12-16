@@ -284,7 +284,7 @@ async function submit() {
 
   <header class="order-page-title" data-page-enter="shell">
     <h1>预约详情</h1>
-    <span v-if="order" class="order-no-chip tabular">订单号 {{ order.orderNo }}</span>
+    <span v-if="order" class="order-no-chip">订单号 <span class="record-number">{{ order.orderNo }}</span></span>
   </header>
 
   <span hidden :data-page-enter-state="detail.pending.value && !order ? 'pending' : detail.error.value && !order ? 'settled' : 'ready'" />

@@ -15,7 +15,12 @@ const display = computed(() => formatMoney(props.value, props.signed ? props.ton
 </template>
 
 <style>
-.money-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.money-amount {
+  font-family: var(--font-numeric, inherit);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
 .money-in { color: #226447; }
 .money-out { color: #a33138; }
 </style>

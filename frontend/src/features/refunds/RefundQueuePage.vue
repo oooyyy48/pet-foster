@@ -32,12 +32,16 @@ const toPage = (page) => ({ query: { status: filter.value.status, page } })
     <ul v-else class="records plain-list">
       <li v-for="refund in data.items" :key="refund.id" class="page-heading" data-page-enter="row">
         <div>
-          <RouterLink :to="{ name: 'admin-refund', params: { id: refund.id }, query: route.query }">{{ refund.refundNo }}</RouterLink>
-          <p>{{ formatTime(refund.createdAt, 'Asia/Shanghai') }} · {{ refundStatuses[refund.status] }}</p>
+          <RouterLink class="record-number" :to="{ name: 'admin-refund', params: { id: refund.id }, query: route.query }">{{ refund.refundNo }}</RouterLink>
+          <p class="refund-meta">{{ formatTime(refund.createdAt, 'Asia/Shanghai') }} · {{ refundStatuses[refund.status] }}</p>
         </div>
-        <span class="money-value"><MoneyAmount :value="refund.requestedAmount" /></span>
+        <MoneyAmount class="refund-amount" :value="refund.requestedAmount" />
       </li>
     </ul>
     <PageLinks v-if="data" :result="data" :to-page="toPage" />
   </ReadState>
 </template>
+
+<style scoped>
+.refund-amount { font-weight: 600; }
+</style>

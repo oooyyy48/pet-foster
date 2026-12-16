@@ -83,7 +83,7 @@ function submit() {
       <section class="work-section" data-page-enter="body">
         <div class="page-heading"><h2>退款申请</h2><span class="order-status">{{ refundStatuses[refund.status] }}</span></div>
         <dl class="data-list">
-          <dt>退款编号</dt><dd>{{ refund.refundNo }}</dd>
+          <dt>退款编号</dt><dd class="record-number">{{ refund.refundNo }}</dd>
           <dt>申请前状态</dt><dd>{{ orderStatuses[refund.orderStatusBefore] }}</dd>
           <dt>申请原因</dt><dd class="preserve-lines">{{ refund.reason }}</dd>
           <dt>实付金额</dt><dd><MoneyAmount :value="refund.calculation.paidAmount" tone="out" /></dd>

@@ -1,0 +1,114 @@
+/* Resource Han Rounded CN 0.990 Bold, subset to GB2312 and the app's UI text. */
+@font-face {
+  font-family: "Resource Han Rounded CN";
+  src: url("/fonts/resource-han-rounded-cn-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Set the typography on body so dialogs mounted there inherit the current workspace. */
+body:has(.customer-shell, .workspace) {
+  --font-body: "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: var(--font-body);
+  --font-numeric: var(--font-body);
+  --page-title-size: 1.75rem;
+  --page-title-leading: 1.357;
+  --page-title-weight: 650;
+  --page-title-tracking: 0;
+  --section-title-size: 1.1875rem;
+  --section-title-leading: 1.474;
+  --section-title-weight: 600;
+  --section-title-tracking: 0;
+  --body-size: 1rem;
+  --body-leading: 1.5;
+  --body-weight: 400;
+  --body-tracking: 0;
+  --meta-leading: 1.429;
+  --meta-weight: 500;
+  --meta-tracking: .01em;
+  font: var(--body-weight) var(--body-size)/var(--body-leading) var(--font-body);
+  letter-spacing: var(--body-tracking);
+}
+
+body:has(.customer-shell) {
+  --font-heading: "Ma Shan Zheng", var(--font-body);
+  --page-title-size: clamp(2rem, 4.5vw, 3.125rem);
+  --page-title-leading: 1.28;
+  --page-title-weight: 400;
+  --page-title-tracking: .04em;
+  --section-title-size: clamp(1.375rem, 3.2vw, 1.875rem);
+  --section-title-leading: 1.333;
+  --section-title-weight: 400;
+  --section-title-tracking: .04em;
+  --body-size: 1.0625rem;
+  --body-leading: 1.765;
+  --body-tracking: .02em;
+  --meta-leading: 1.571;
+  --meta-weight: 400;
+}
+
+body:has(.workspace[data-enter-profile="institution"]) {
+  --font-heading: "Resource Han Rounded CN", var(--font-body);
+  --page-title-size: clamp(1.625rem, 3.6vw, 2.125rem);
+  --page-title-leading: 1.353;
+  --page-title-weight: 700;
+  --page-title-tracking: .02em;
+  --section-title-size: 1.4375rem;
+  --section-title-leading: 1.478;
+  --section-title-weight: 700;
+  --section-title-tracking: .01em;
+  --body-leading: 1.625;
+  --body-weight: 450;
+  --body-tracking: .01em;
+  --meta-leading: 1.571;
+  --meta-tracking: 0;
+}
+
+body:has(.workspace[data-enter-profile="admin"]) {
+  --font-numeric: "IBM Plex Mono", var(--font-body);
+}
+
+body:has(.customer-shell, .workspace) :where(h1, h2) {
+  font-family: var(--font-heading);
+}
+
+body:has(.customer-shell, .workspace) :where(h1) {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-leading);
+  font-weight: var(--page-title-weight);
+  letter-spacing: var(--page-title-tracking);
+}
+
+body:has(.customer-shell, .workspace) :where(h2) {
+  font-size: var(--section-title-size);
+  line-height: var(--section-title-leading);
+  font-weight: var(--section-title-weight);
+  letter-spacing: var(--section-title-tracking);
+}
+
+/* List entries and status cards carry data rather than section names. */
+body:has(.customer-shell, .workspace) :where(.status-block h2, .care-info h2) {
+  font-family: var(--font-body);
+  font-weight: 650;
+  letter-spacing: normal;
+}
+
+body:has(.customer-shell) .customer-brand {
+  font-family: var(--font-heading);
+  font-weight: var(--page-title-weight);
+  letter-spacing: var(--page-title-tracking);
+}
+
+:where(.desk-date, .desk-sync, .admin-dash-as-of, .refund-meta) {
+  font-size: .875rem;
+  line-height: var(--meta-leading);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+}
+
+:where(.record-number, .order-reference, .admin-dash-queue-link strong, .admin-dash-summary dd) {
+  font-family: var(--font-numeric, inherit);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}

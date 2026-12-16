@@ -62,7 +62,7 @@ const toneFor = (entry) => {
                   <component :is="methodFor(entry).icon" :size="14" aria-hidden="true" />{{ methodFor(entry).label }}
                 </span>
                 <RouterLink v-if="entry.orderId && orderRoute" class="finance-meta finance-order-link" :title="entry.orderNo" :to="{ name: orderRoute, params: { id: entry.orderId } }">
-                  {{ entry.orderNo || '关联预约' }}
+                  <span v-if="entry.orderNo" class="record-number">{{ entry.orderNo }}</span><template v-else>关联预约</template>
                 </RouterLink>
               </div>
             </div>

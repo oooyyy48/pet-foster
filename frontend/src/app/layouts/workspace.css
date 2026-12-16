@@ -282,7 +282,6 @@ html:has(.workspace) { scrollbar-gutter: stable; }
   font-size: .875rem;
 }
 .workspace-main { padding: clamp(1.35rem, 4vw, 3.6rem); min-inline-size: 0; }
-.workspace-main h1 { font-size: 1.85rem; }
 
 @media (max-width: 1020px) {
   .workspace-location-section { display: none; }
