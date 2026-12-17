@@ -1,4 +1,13 @@
 export const maxCapacity = 2147483647
+export const maxImagesPerGroup = 6
+const imageMimeTypes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp'])
+
+export function selectImages(files, currentCount) {
+  const all = Array.from(files)
+  const valid = all.filter((file) => !file.type || imageMimeTypes.has(file.type.toLowerCase()))
+  const accepted = valid.slice(0, Math.max(0, maxImagesPerGroup - currentCount))
+  return { accepted, unsupported: all.length - valid.length, overLimit: valid.length > accepted.length }
+}
 
 export function listQuery(query) {
   return Object.fromEntries(['page', 'q', 'pet', 'sort', 'status'].filter(key => query[key]).map(key => [key, query[key]]))
@@ -51,10 +60,12 @@ export function serviceErrors(form) {
   return errors
 }
 
-export function servicePayload(form) {
+export function servicePayload(form, imageIds = {}) {
   const { name, petSpecies, nightlyPrice, defaultCapacity, description, customRule, beforeCheckInRatio, afterCheckInRatio } = form
   return {
     name: name.trim(), petSpecies, nightlyPrice: String(nightlyPrice), defaultCapacity, description: description.trim(),
     cancellationRuleOverride: customRule ? { beforeCheckInRatio, afterCheckInRatio } : null,
+    environmentFileIds: imageIds.environment ?? [],
+    foodFileIds: imageIds.food ?? [],
   }
 }

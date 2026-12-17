@@ -9,6 +9,7 @@ import { submission } from '@/shared/lib/submission'
 import { availability, institutionDetail, publicService } from '@/features/catalog/api'
 import { listPets } from '@/features/customer-profile/api'
 import PetPhoto from '@/features/customer-profile/PetPhoto.vue'
+import ServiceMediaGallery from '@/features/catalog/ServiceMediaGallery.vue'
 import ReadState from '@/shared/ui/ReadState.vue'
 import StatusBlock from '@/shared/ui/StatusBlock.vue'
 import WriteState from '@/shared/ui/WriteState.vue'
@@ -119,6 +120,7 @@ function book() {
   <ReadState page-entrance :pending="service.pending.value" :error="service.error.value" @retry="service.reload">
     <template v-if="service.data.value">
       <p class="booking-context" data-page-enter="body"><strong>{{ institution.data.value?.name || '寄养机构' }}</strong> · {{ service.data.value.name }} · {{ speciesName(service.data.value.petSpecies) }} · <MoneyAmount :value="service.data.value.nightlyPrice" /> / 晚</p>
+      <ServiceMediaGallery compact :environment-images="service.data.value.environmentImages" :food-images="service.data.value.foodImages" :name="service.data.value.name" />
       <div class="booking-grid">
       <ReadState :pending="pets.pending.value" :error="pets.error.value" @retry="pets.reload">
         <StatusBlock v-if="renewalId && !selectedPet" title="原预约的宠物当前不可续住">

@@ -2,6 +2,7 @@ package com.pawneighbors.foster.institution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.pawneighbors.foster.media.mapper.MediaFileMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -49,6 +50,7 @@ class PhaseTwoMySqlTest {
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
+    @Autowired MediaFileMapper mediaFiles;
     private final HttpClient http = HttpClient.newHttpClient();
 
     @Test
@@ -288,6 +290,96 @@ class PhaseTwoMySqlTest {
 
         send("POST", "/institution/services/" + serviceId + "/restore", owner, null, 200);
         assertThat(send("GET", "/institution/services", owner, null, 200).path("total").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void packageImagesFollowPackageVisibilityAndOwnership() throws Exception {
+        var owner = registerAndLogin("INSTITUTION");
+        var otherOwner = registerAndLogin("INSTITUTION");
+        var admin = login(ADMIN);
+        var keyword = "图片套餐" + ThreadLocalRandom.current().nextInt(1000000);
+        var profile = new java.util.HashMap<>(Map.of(
+                "name", keyword, "description", "图片验证", "cityCode", "310100", "address", "图片路 1 号",
+                "longitude", 121.473701, "latitude", 31.230416, "timeZone", "Asia/Shanghai",
+                "contactName", "图片联系人", "contactPhone", "19900009002",
+                "openingHours", Map.of("MON", "09:00-18:00")));
+        profile.put("coordinateSystem", "GCJ02");
+        var document = upload(owner, "INSTITUTION_DOCUMENT", "license.pdf", "application/pdf",
+                "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.UTF_8), 201).path("id").asString();
+        var submission = send("POST", "/institution/review-submissions", owner,
+                Map.of("profile", profile, "documents", List.of(Map.of("documentType", "LICENSE", "fileId", document))), 201);
+        decide(admin, submission.path("id").asString(), "APPROVED");
+        String institutionId = submission.path("institutionId").asString();
+        byte[] png = Base64.getDecoder().decode(PNG);
+        String environment = upload(owner, "SERVICE_PACKAGE_IMAGE", "room.png", "image/png", png, 201).path("id").asString();
+        String food = upload(owner, "SERVICE_PACKAGE_IMAGE", "meal.png", "image/png", png, 201).path("id").asString();
+        String orphan = upload(owner, "SERVICE_PACKAGE_IMAGE", "orphan.png", "image/png", png, 201).path("id").asString();
+        String wrongPurpose = upload(owner, "INSTITUTION_ENVIRONMENT", "profile.png", "image/png", png, 201).path("id").asString();
+        String foreign = upload(otherOwner, "SERVICE_PACKAGE_IMAGE", "foreign.png", "image/png", png, 201).path("id").asString();
+
+        var packageBody = new java.util.HashMap<>(Map.of(
+                "name", keyword, "petSpecies", "CAT", "nightlyPrice", "50.00", "defaultCapacity", 2,
+                "description", "图片验证", "environmentFileIds", List.of(environment), "foodFileIds", List.of(food)));
+        var created = send("POST", "/institution/services", owner, packageBody, 201);
+        String serviceId = created.path("id").asString();
+        assertThat(created.path("environmentImages").size()).isEqualTo(1);
+        assertThat(created.path("environmentImages").get(0).asString()).isEqualTo("/api/v1/media/" + environment);
+        assertThat(created.path("foodImages").size()).isEqualTo(1);
+        assertThat(created.path("foodImages").get(0).asString()).isEqualTo("/api/v1/media/" + food);
+        assertThat(mediaFiles.isUnbound(Long.parseLong(environment))).isFalse();
+        assertThat(mediaFiles.isUnbound(Long.parseLong(orphan))).isTrue();
+        assertThat(raw("GET", "/media/" + environment, owner, null, null).statusCode()).isEqualTo(200);
+        assertThat(raw("GET", "/media/" + environment, otherOwner, null, null).statusCode()).isEqualTo(404);
+        assertThat(raw("GET", "/services/" + serviceId + "/media/" + environment, null, null, null).statusCode()).isEqualTo(404);
+
+        var invalidBody = new java.util.HashMap<>(packageBody);
+        invalidBody.put("environmentFileIds", List.of(wrongPurpose));
+        send("PUT", "/institution/services/" + serviceId, owner, invalidBody, 404);
+        invalidBody.put("environmentFileIds", List.of(foreign));
+        send("PUT", "/institution/services/" + serviceId, owner, invalidBody, 404);
+        invalidBody.put("environmentFileIds", List.of(environment));
+        invalidBody.put("foodFileIds", List.of(environment));
+        send("PUT", "/institution/services/" + serviceId, owner, invalidBody, 400);
+        invalidBody.put("foodFileIds", List.of(food));
+        invalidBody.put("environmentFileIds", List.of(1, 2, 3, 4, 5, 6, 7));
+        send("PUT", "/institution/services/" + serviceId, owner, invalidBody, 400);
+        var duplicateBody = new java.util.HashMap<>(Map.of(
+                "name", keyword + "二", "petSpecies", "CAT", "nightlyPrice", "60.00", "defaultCapacity", 1,
+                "description", "图片验证", "environmentFileIds", List.of(environment)));
+        send("POST", "/institution/services", owner, duplicateBody, 409);
+
+        var unchanged = send("GET", "/institution/services/" + serviceId, owner, null, 200);
+        assertThat(unchanged.path("environmentImages").size()).isEqualTo(1);
+        assertThat(unchanged.path("environmentImages").get(0).asString()).isEqualTo("/api/v1/media/" + environment);
+        assertThat(unchanged.path("foodImages").size()).isEqualTo(1);
+        assertThat(unchanged.path("foodImages").get(0).asString()).isEqualTo("/api/v1/media/" + food);
+
+        LocalDate start = LocalDate.now().plusDays(3);
+        setDays(owner, serviceId, start, start.plusDays(2), null, 200);
+        send("PATCH", "/institution/services/" + serviceId + "/status", owner, Map.of("status", "ACTIVE"), 200);
+        String publicImage = "/services/" + serviceId + "/media/" + environment;
+        assertThat(raw("GET", publicImage, null, null, null).statusCode()).isEqualTo(200);
+        var publicPackage = send("GET", "/services/" + serviceId, null, null, 200);
+        assertThat(publicPackage.path("environmentImages").size()).isEqualTo(1);
+        assertThat(publicPackage.path("environmentImages").get(0).asString()).isEqualTo("/api/v1" + publicImage);
+        var institution = send("GET", "/institutions/" + institutionId, null, null, 200);
+        assertThat(institution.path("services").get(0).path("foodImages").size()).isEqualTo(1);
+        assertThat(institution.path("services").get(0).path("foodImages").get(0).asString())
+                .isEqualTo("/api/v1/services/" + serviceId + "/media/" + food);
+
+        var replacement = new java.util.HashMap<>(packageBody);
+        replacement.remove("environmentFileIds");
+        send("PUT", "/institution/services/" + serviceId, owner, replacement, 200);
+        var cleared = send("GET", "/institution/services/" + serviceId, owner, null, 200);
+        assertThat(cleared.path("environmentImages").size()).isZero();
+        assertThat(cleared.path("foodImages").size()).isEqualTo(1);
+        assertThat(raw("GET", publicImage, null, null, null).statusCode()).isEqualTo(404);
+        assertThat(raw("GET", "/services/" + serviceId + "/media/" + food, null, null, null).statusCode()).isEqualTo(200);
+
+        send("PATCH", "/institution/services/" + serviceId + "/status", owner, Map.of("status", "INACTIVE"), 200);
+        assertThat(raw("GET", "/services/" + serviceId + "/media/" + food, null, null, null).statusCode()).isEqualTo(404);
+        send("DELETE", "/institution/services/" + serviceId, owner, null, 200);
+        assertThat(raw("GET", "/services/" + serviceId + "/media/" + food, null, null, null).statusCode()).isEqualTo(404);
     }
 
     private void decide(String admin, String id, String decision) throws Exception {

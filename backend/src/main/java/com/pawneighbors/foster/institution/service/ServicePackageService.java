@@ -31,14 +31,17 @@ public class ServicePackageService {
 
     private final InstitutionAccess access;
     private final ServicePackageMapper packages;
+    private final ServicePackageMediaService packageMedia;
     private final GeneratedIdMapper ids;
     private final ObjectMapper json;
     private final Clock clock;
 
-    public ServicePackageService(InstitutionAccess access, ServicePackageMapper packages, GeneratedIdMapper ids,
+    public ServicePackageService(InstitutionAccess access, ServicePackageMapper packages,
+                                 ServicePackageMediaService packageMedia, GeneratedIdMapper ids,
                                  ObjectMapper json, Clock clock) {
         this.access = access;
         this.packages = packages;
+        this.packageMedia = packageMedia;
         this.ids = ids;
         this.json = json;
         this.clock = clock;
@@ -50,21 +53,25 @@ public class ServicePackageService {
                 ? packages.listArchived(new Page<>(page, size), institution.id())
                 : packages.list(new Page<>(page, size), institution.id());
         var coverage = archived ? Map.<Long, Integer>of() : coverage(result.getRecords(), institution);
+        var images = packageMedia.imagesByService(result.getRecords().stream().map(ServicePackageEntity::id).toList());
         var items = result.getRecords().stream()
-                .map(item -> item.toResponse(json, archived ? null : coverage.getOrDefault(item.id(), 0)))
+                .map(item -> response(item, archived ? null : coverage.getOrDefault(item.id(), 0),
+                        images.getOrDefault(item.id(), ServicePackageMediaService.Images.EMPTY)))
                 .toList();
         return new PageResult<>(items, result.getTotal(), page, size);
     }
 
     public ServicePackageResponse get(CurrentActor actor, long id) {
-        return requirePresent(packages.findOwned(access.getOwned(actor).id(), id)).toResponse(json);
+        return response(requirePresent(packages.findOwned(access.getOwned(actor).id(), id)));
     }
 
     @Transactional
     public ServicePackageResponse create(CurrentActor actor, ServicePackageRequest request) {
         var institution = access.lockOwned(actor);
         packages.insert(institution.id(), request, cancellationRule(request.cancellationRuleOverride()));
-        return packages.findOwned(institution.id(), ids.lastInsertId()).toResponse(json);
+        long id = ids.lastInsertId();
+        packageMedia.replace(actor, id, request.environmentFileIds(), request.foodFileIds());
+        return response(packages.findOwned(institution.id(), id));
     }
 
     @Transactional
@@ -72,7 +79,8 @@ public class ServicePackageService {
         var institution = access.lockOwned(actor);
         requirePresent(packages.lockOwned(institution.id(), id));
         packages.update(id, request, cancellationRule(request.cancellationRuleOverride()));
-        return packages.findOwned(institution.id(), id).toResponse(json);
+        packageMedia.replace(actor, id, request.environmentFileIds(), request.foodFileIds());
+        return response(packages.findOwned(institution.id(), id));
     }
 
     @Transactional
@@ -90,7 +98,7 @@ public class ServicePackageService {
         if (service.status() != status) {
             packages.changeStatus(id, status);
         }
-        return packages.findOwned(institution.id(), id).toResponse(json);
+        return response(packages.findOwned(institution.id(), id));
     }
 
     @Transactional
@@ -101,7 +109,7 @@ public class ServicePackageService {
             throw new BusinessException(ErrorCode.SERVICE_HAS_OPEN_ORDERS);
         }
         packages.archive(institution.id(), id);
-        return requirePresent(packages.findArchived(institution.id(), id)).toResponse(json);
+        return response(requirePresent(packages.findArchived(institution.id(), id)));
     }
 
     @Transactional
@@ -109,7 +117,17 @@ public class ServicePackageService {
         var institution = access.lockOwned(actor);
         requirePresent(packages.lockArchived(institution.id(), id));
         packages.restore(institution.id(), id);
-        return requirePresent(packages.findOwned(institution.id(), id)).toResponse(json);
+        return response(requirePresent(packages.findOwned(institution.id(), id)));
+    }
+
+    private ServicePackageResponse response(ServicePackageEntity service) {
+        return response(service, null, packageMedia.images(service.id()));
+    }
+
+    private ServicePackageResponse response(ServicePackageEntity service, Integer bookableDays,
+                                            ServicePackageMediaService.Images images) {
+        return service.toResponse(json, bookableDays, packageMedia.ownerUrls(images.environment()),
+                packageMedia.ownerUrls(images.food()));
     }
 
     private Map<Long, Integer> coverage(List<ServicePackageEntity> items, InstitutionEntity institution) {

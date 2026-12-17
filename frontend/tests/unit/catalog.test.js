@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { activeFilters, emptyFilters } from '@/features/catalog/stay-query'
+import { publicImage } from '@/features/catalog/api'
+import { apiBase } from '@/shared/api/http'
 
 describe('catalog filter chips', () => {
   it('lists applied filters with the keys each chip clears', () => {
@@ -14,5 +16,20 @@ describe('catalog filter chips', () => {
   it('describes one-sided price ranges and ignores the default sort', () => {
     expect(activeFilters({ ...emptyFilters, maxPrice: '80' }).map((chip) => chip.label)).toEqual(['¥80 以内 / 晚'])
     expect(activeFilters(emptyFilters)).toEqual([])
+  })
+})
+
+describe('catalog image addresses', () => {
+  const prefix = apiBase.replace(/\/$/, '')
+  it('resolves institution and package media paths against the API base', () => {
+    expect(publicImage('/api/v1/institutions/73/media/8')).toBe(prefix + '/institutions/73/media/8')
+    expect(publicImage('/api/v1/services/9/media/11')).toBe(prefix + '/services/9/media/11')
+  })
+
+  it('rejects private media and paths outside the two supported patterns', () => {
+    expect(publicImage('/api/v1/media/11')).toBeUndefined()
+    expect(publicImage('/api/v1/services/9/media/11/extra')).toBeUndefined()
+    expect(publicImage('/api/v1/services/../../media/11')).toBeUndefined()
+    expect(publicImage('https://example.com/api/v1/services/9/media/11')).toBeUndefined()
   })
 })

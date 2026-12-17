@@ -8,7 +8,8 @@ public enum MediaPurpose {
     PET_PHOTO(AccountRole.CUSTOMER),
     INSTITUTION_ENVIRONMENT(AccountRole.INSTITUTION),
     INSTITUTION_DOCUMENT(AccountRole.INSTITUTION),
-    HEALTH_RECORD(AccountRole.INSTITUTION);
+    HEALTH_RECORD(AccountRole.INSTITUTION),
+    SERVICE_PACKAGE_IMAGE(AccountRole.INSTITUTION);
 
     private final AccountRole uploaderRole;
 

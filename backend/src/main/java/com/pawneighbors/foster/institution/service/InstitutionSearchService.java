@@ -33,14 +33,16 @@ public class InstitutionSearchService {
     private final ServiceCapacityService capacity;
     private final ObjectMapper json;
     private final PublicInstitutionMediaMapper images;
+    private final ServicePackageMediaService packageMedia;
     private final Clock clock;
 
     public InstitutionSearchService(InstitutionSearchMapper search, InstitutionMapper institutions,
                                     ServiceCapacityService capacity, PublicInstitutionMediaMapper images,
-                                    ObjectMapper json, Clock clock) {
+                                    ServicePackageMediaService packageMedia, ObjectMapper json, Clock clock) {
         this.search = search;
         this.institutions = institutions;
         this.capacity = capacity;
+        this.packageMedia = packageMedia;
         this.json = json;
         this.images = images;
         this.clock = clock;
@@ -61,7 +63,12 @@ public class InstitutionSearchService {
 
     public PublicInstitutionResponse detail(long id) {
         var institution = requirePublicInstitution(id);
-        var services = search.publicPackages(id).stream().map(service -> service.toResponse(json)).toList();
+        var packages = search.publicPackages(id);
+        var serviceImages = packageMedia.imagesByService(packages.stream().map(ServicePackageEntity::id).toList());
+        var services = packages.stream()
+                .map(service -> publicResponse(service,
+                        serviceImages.getOrDefault(service.id(), ServicePackageMediaService.Images.EMPTY)))
+                .toList();
         var photos = institutions.mediaIds(id).stream().map(file -> "/api/v1/institutions/" + id + "/media/" + file).toList();
         return new PublicInstitutionResponse(Long.toString(id), institution.name(), institution.description(),
                 institution.cityCode(), institution.address(), institution.longitude(), institution.latitude(), institution.coordinateSystem(), institution.timeZone(),
@@ -85,7 +92,19 @@ public class InstitutionSearchService {
     }
 
     public ServicePackageResponse packageDetail(long id) {
-        return requirePublicPackage(id).toResponse(json);
+        var service = requirePublicPackage(id);
+        return publicResponse(service, packageMedia.images(id));
+    }
+
+    public MediaFile requirePublicPackageImage(long serviceId, long fileId) {
+        return packageMedia.requirePublicFile(serviceId, fileId);
+    }
+
+    private ServicePackageResponse publicResponse(ServicePackageEntity service,
+                                                  ServicePackageMediaService.Images images) {
+        return service.toResponse(json, null,
+                packageMedia.publicUrls(service.id(), images.environment()),
+                packageMedia.publicUrls(service.id(), images.food()));
     }
 
     public AvailabilityResponse availability(long serviceId, StayRange range) {

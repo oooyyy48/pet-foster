@@ -23,6 +23,7 @@ import com.pawneighbors.foster.institution.mapper.ServicePackageMapper;
 import com.pawneighbors.foster.institution.model.InstitutionStatus;
 import com.pawneighbors.foster.institution.model.ServiceStatus;
 import com.pawneighbors.foster.institution.service.InstitutionAccess;
+import com.pawneighbors.foster.institution.service.ServicePackageMediaService;
 import com.pawneighbors.foster.institution.service.ServicePackageService;
 import com.pawneighbors.foster.security.principal.CurrentActor;
 import java.math.BigDecimal;
@@ -32,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -45,6 +47,7 @@ class ServicePackageServiceTest {
 
     private final InstitutionAccess access = mock(InstitutionAccess.class);
     private final ServicePackageMapper packages = mock(ServicePackageMapper.class);
+    private final ServicePackageMediaService packageMedia = mock(ServicePackageMediaService.class);
     private final GeneratedIdMapper ids = mock(GeneratedIdMapper.class);
     private final ObjectMapper json = new ObjectMapper();
     private final Clock clock = Clock.fixed(Instant.parse("2026-06-01T00:00:00Z"), ZoneOffset.UTC);
@@ -52,7 +55,10 @@ class ServicePackageServiceTest {
 
     @BeforeEach
     void setUp() {
-        services = new ServicePackageService(access, packages, ids, json, clock);
+        when(packageMedia.images(anyLong())).thenReturn(ServicePackageMediaService.Images.EMPTY);
+        when(packageMedia.imagesByService(any())).thenReturn(Map.of());
+        when(packageMedia.ownerUrls(any())).thenReturn(List.of());
+        services = new ServicePackageService(access, packages, packageMedia, ids, json, clock);
     }
 
     @Test
@@ -73,6 +79,25 @@ class ServicePackageServiceTest {
         assertThat(json.readTree(rule.getValue()).path("roundingMode").asString()).isEqualTo("HALF_UP");
         assertThat(response.cancellationRuleOverride().path("afterCheckInRatio").decimalValue())
                 .isEqualByComparingTo("0.5");
+    }
+
+    @Test
+    void createStoresSelectedImagesAndReturnsOwnerUrls() {
+        when(access.lockOwned(OWNER)).thenReturn(INSTITUTION);
+        when(ids.lastInsertId()).thenReturn(9L);
+        when(packages.findOwned(5L, 9L)).thenReturn(packageEntity(ServiceStatus.INACTIVE, null));
+        when(packageMedia.images(9L)).thenReturn(
+                new ServicePackageMediaService.Images(List.of(11L, 12L), List.of(21L)));
+        when(packageMedia.ownerUrls(List.of(11L, 12L)))
+                .thenReturn(List.of("/api/v1/media/11", "/api/v1/media/12"));
+        when(packageMedia.ownerUrls(List.of(21L))).thenReturn(List.of("/api/v1/media/21"));
+
+        var response = services.create(OWNER, new ServicePackageRequest("猫咪寄养", "CAT", new BigDecimal("60.00"),
+                2, "描述", null, List.of(11L, 12L), List.of(21L)));
+
+        verify(packageMedia).replace(OWNER, 9L, List.of(11L, 12L), List.of(21L));
+        assertThat(response.environmentImages()).containsExactly("/api/v1/media/11", "/api/v1/media/12");
+        assertThat(response.foodImages()).containsExactly("/api/v1/media/21");
     }
 
     @Test
@@ -173,7 +198,7 @@ class ServicePackageServiceTest {
     }
 
     private static ServicePackageRequest request(ServicePackageRequest.CancellationRuleOverride override) {
-        return new ServicePackageRequest("猫咪寄养", "CAT", new BigDecimal("60.00"), 2, "描述", override);
+        return new ServicePackageRequest("猫咪寄养", "CAT", new BigDecimal("60.00"), 2, "描述", override, null, null);
     }
 
     private static ServicePackageEntity packageEntity(ServiceStatus status, String cancellationRule) {

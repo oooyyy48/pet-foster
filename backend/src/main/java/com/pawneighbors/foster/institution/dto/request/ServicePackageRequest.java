@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 public record ServicePackageRequest(
         @NotBlank @Size(max = 120) String name,
@@ -19,7 +20,10 @@ public record ServicePackageRequest(
         @NotNull @Positive @Digits(integer = 8, fraction = 2) BigDecimal nightlyPrice,
         @NotNull @Min(0) Integer defaultCapacity,
         @NotBlank @Size(max = 4000) String description,
-        @Valid CancellationRuleOverride cancellationRuleOverride) {
+        @Valid CancellationRuleOverride cancellationRuleOverride,
+        @Size(max = 6) List<@NotNull @Positive Long> environmentFileIds,
+        @Size(max = 6) List<@NotNull @Positive Long> foodFileIds) {
+    public static final int MAX_IMAGES_PER_GROUP = 6;
 
     public record CancellationRuleOverride(
             @Min(1) Integer version,

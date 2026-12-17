@@ -19,6 +19,7 @@ public interface MediaFileMapper {
             AND NOT EXISTS (SELECT 1 FROM institution_media m WHERE m.file_id = media_file.id)
             AND NOT EXISTS (SELECT 1 FROM health_record_media h WHERE h.file_id = media_file.id)
             AND NOT EXISTS (SELECT 1 FROM chat_message_media cm WHERE cm.file_id = media_file.id)
+            AND NOT EXISTS (SELECT 1 FROM service_package_media sm WHERE sm.file_id = media_file.id)
             """;
 
     @Select("""

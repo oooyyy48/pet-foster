@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { filterServices, listQuery, serviceErrors, servicePayload, serviceStats } from '@/features/institution/service-model'
+import { filterServices, listQuery, selectImages, serviceErrors, servicePayload, serviceStats } from '@/features/institution/service-model'
 import { listServices } from '@/features/institution/api'
 import { http } from '@/shared/api/http'
 
@@ -48,6 +48,27 @@ it('trims text and preserves zero ratios only for a custom policy', () => {
   const form = { ...valid, customRule: true, beforeCheckInRatio: 1, afterCheckInRatio: 0 }
   expect(serviceErrors(form)).toEqual({})
   expect(servicePayload(form)).toEqual({ ...valid, name: '猫咪房', description: '陪玩',
-    cancellationRuleOverride: { beforeCheckInRatio: 1, afterCheckInRatio: 0 } })
+    cancellationRuleOverride: { beforeCheckInRatio: 1, afterCheckInRatio: 0 },
+    environmentFileIds: [], foodFileIds: [] })
   expect(servicePayload({ ...form, customRule: false }).cancellationRuleOverride).toBeNull()
+})
+
+it('sends each image group independently', () => {
+  expect(servicePayload({ ...valid, customRule: false }, { environment: ['11', '12'], food: ['21'] }))
+    .toMatchObject({ environmentFileIds: ['11', '12'], foodFileIds: ['21'] })
+})
+
+it('keeps only supported images within the remaining group capacity', () => {
+  const files = [
+    { name: 'room.png', type: 'image/png' },
+    { name: 'plan.pdf', type: 'application/pdf' },
+    { name: 'meal.webp', type: 'image/webp' },
+    { name: 'extra.jpg', type: 'image/jpeg' },
+    { name: 'no-type', type: '' },
+  ]
+  const result = selectImages(files, 3)
+  expect(result.accepted.map((file) => file.name)).toEqual(['room.png', 'meal.webp', 'extra.jpg'])
+  expect(result.unsupported).toBe(1)
+  expect(result.overLimit).toBe(true)
+  expect(selectImages(files, 6)).toMatchObject({ accepted: [], unsupported: 1, overLimit: true })
 })

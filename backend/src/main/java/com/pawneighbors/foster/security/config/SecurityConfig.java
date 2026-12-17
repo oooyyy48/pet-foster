@@ -51,7 +51,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/recovery/complete").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/institutions", "/api/v1/institutions/{id}",
                                 "/api/v1/institutions/{id}/media/{fileId}", "/api/v1/institutions/{id}/reviews", "/api/v1/services/{id}",
-                                "/api/v1/services/{id}/availability").permitAll()
+                                "/api/v1/services/{id}/availability", "/api/v1/services/{id}/media/{fileId}").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/institution/**").hasRole("INSTITUTION")
                         .requestMatchers("/api/v1/me/profile", "/api/v1/me/profile/avatar", "/api/v1/pets/**", "/api/v1/orders/**",

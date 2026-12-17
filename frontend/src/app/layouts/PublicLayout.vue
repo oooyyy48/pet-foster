@@ -1,5 +1,5 @@
 <script setup>
-import { Bell } from 'lucide-vue-next'
+import { ArrowLeft, Bell } from 'lucide-vue-next'
 import { useMessages } from '@/features/messages/message.store'
 import { useUnreadStore } from '@/features/notifications/unread.store'
 import { nextTick, onUnmounted, ref, watch } from 'vue'
@@ -106,6 +106,9 @@ async function closeMenu(restoreFocus = false) {
           <Bell :size="20" /><span v-if="unread.count" class="unread-badge">{{ unread.count > 99 ? '99+' : unread.count }}</span>
         </button>
         <RouterLink v-if="session.account" class="button button-quiet" :to="roleHome[session.account.role]"><span class="site-nav-label">进入工作区</span></RouterLink>
+        <RouterLink v-else-if="route.meta.guestOnly" class="button button-quiet auth-home" to="/">
+          <ArrowLeft :size="16" aria-hidden="true" />返回首页
+        </RouterLink>
         <RouterLink v-else class="button button-quiet" to="/login"><span class="site-nav-label">登录</span></RouterLink>
         <button ref="toggle" class="button button-quiet menu-toggle" type="button"
           aria-controls="public-navigation" :aria-expanded="menu" @click="menu = !menu"

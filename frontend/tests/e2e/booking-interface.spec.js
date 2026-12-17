@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const day = offset => new Date(Date.now() + (8 + offset * 24) * 3600000).toISOString().slice(0, 10)
 const money = { nightlyPrice: '80.00', cancellationRule: { beforeCheckInRatio: 1, afterCheckInRatio: .5 } }
+const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 
 test('date selection and quotes stay usable at all target widths', async ({ page }, info) => {
   await page.addInitScript(() => sessionStorage.setItem('paw-neighbors.session',
@@ -13,9 +14,16 @@ test('date selection and quotes stay usable at all target widths', async ({ page
   await page.route('**/api/v1/**', async route => {
     const { pathname, searchParams } = new URL(route.request().url())
     let data = null
+    if (pathname.includes('/media/')) {
+      await route.fulfill({ body: image, contentType: 'image/png' })
+      return
+    }
     if (pathname === '/api/v1/me') data = { id: '100', nickname: '小林', role: 'CUSTOMER' }
     if (pathname.endsWith('unread-count')) data = { count: 0 }
-    if (pathname === '/api/v1/services/1') data = { ...money, institutionId: '1', name: '猫咪独立房', petSpecies: 'CAT' }
+    if (pathname === '/api/v1/services/1') data = {
+      ...money, institutionId: '1', name: '猫咪独立房', petSpecies: 'CAT',
+      environmentImages: ['/api/v1/services/1/media/101'], foodImages: ['/api/v1/services/1/media/102'],
+    }
     if (pathname === '/api/v1/institutions/1') data = { name: '云栖猫舍', timeZone: 'Asia/Shanghai' }
     if (pathname === '/api/v1/pets') data = { total: 1, items: [{ id: '8', species: 'CAT', name: '团团', breed: '狸花',
       specialCareNotes: '请将晚饭分两次喂。' }] }
@@ -41,6 +49,14 @@ test('date selection and quotes stay usable at all target widths', async ({ page
     })
   })
   await page.goto('/account/booking/1')
+  await page.getByRole('button', { name: /查看环境与饮食图片/ }).click()
+  const packageImages = page.getByRole('dialog', { name: '猫咪独立房 环境与饮食图片' })
+  await expect(packageImages.getByRole('img', { name: '猫咪独立房 环境照片 1' })).toBeVisible()
+  if (process.env.E2E_PACKAGE_SCREENSHOTS) {
+    await page.screenshot({ path: process.env.E2E_PACKAGE_SCREENSHOTS + '/booking-package-gallery.png' })
+  }
+  await page.keyboard.press('Escape')
+  await expect(packageImages).toBeHidden()
   const pet = page.getByRole('radio', { name: '团团' })
   await pet.focus()
   await page.keyboard.press('Space')

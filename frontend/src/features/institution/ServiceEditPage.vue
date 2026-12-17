@@ -1,9 +1,11 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, Check, ClipboardList, Coins, Eye, Info, Minus, PawPrint, Plus, ShieldCheck } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Check, ClipboardList, Coins, Eye, ImagePlus, Images, Info, Minus, PawPrint, Plus, ShieldCheck, UtensilsCrossed } from 'lucide-vue-next'
 import { useRead, useWrite } from '@/shared/composables/request'
 import { species, speciesName } from '@/shared/lib/fields'
+import { mediaId, uploadMedia } from '@/shared/media/upload'
+import PrivateMedia from '@/shared/media/PrivateMedia.vue'
 import ReadState from '@/shared/ui/ReadState.vue'
 import WriteState from '@/shared/ui/WriteState.vue'
 import MoneyAmount from '@/shared/ui/MoneyAmount.vue'
@@ -11,7 +13,8 @@ import welcome from '@/features/customer-home/art/welcome.webp'
 import cat from '@/features/customer-home/art/cat.webp'
 import dog from '@/features/customer-home/art/dog.webp'
 import { getService, saveService } from './api'
-import { listQuery, maxCapacity, serviceErrors, servicePayload } from './service-model'
+import { listQuery, maxCapacity, maxImagesPerGroup, selectImages, serviceErrors, servicePayload } from './service-model'
+import PackageImageGroup from './PackageImageGroup.vue'
 import ServiceSelect from './ServiceSelect.vue'
 import './packages.css'
 import './service-edit.css'
@@ -29,13 +32,83 @@ const ratios = [
   { key: 'afterCheckInRatio', label: '入住后退款比例' },
 ]
 const art = { CAT: cat, DOG: dog }
+const imageGroups = [
+  { key: 'environment', title: '环境照片', hint: '展示房间、活动区等寄养环境。', addLabel: '添加环境照片', icon: Images },
+  { key: 'food', title: '饮食图片', hint: '展示餐食、饮水或喂食安排。', addLabel: '添加饮食图片', icon: UtensilsCrossed },
+]
 const editor = ref()
 const form = ref({ ...blank })
+const photos = ref({ environment: [], food: [] })
+const photoMessages = reactive({ environment: '', food: '' })
+const stage = ref('')
 const checked = ref(false)
 const errors = computed(() => serviceErrors(form.value))
 const invalid = computed(() => checked.value ? errors.value : {})
 const { data, pending, error, reload } = useRead(id, (id, signal) => id ? getService(id, signal) : null)
 const { pending: saving, error: saveError, notice, run } = useWrite()
+
+function savedPhotos(urls) {
+  return (urls || []).map(mediaId).filter(Boolean).map((photoId) => ({
+    key: 'saved-' + photoId, id: photoId, file: null, preview: null, name: '',
+  }))
+}
+
+function releasePreviews() {
+  for (const group of imageGroups) {
+    for (const photo of photos.value[group.key]) {
+      if (photo.preview) URL.revokeObjectURL(photo.preview)
+    }
+  }
+}
+
+function setPhotos(environmentImages, foodImages) {
+  releasePreviews()
+  photos.value = {
+    environment: savedPhotos(environmentImages),
+    food: savedPhotos(foodImages),
+  }
+  photoMessages.environment = ''
+  photoMessages.food = ''
+}
+
+function clearWriteFeedback() {
+  notice.value = ''
+  saveError.value = null
+}
+
+function addPhotos(key, files) {
+  const selection = selectImages(files, photos.value[key].length)
+  const additions = selection.accepted.map((file) => {
+    const preview = URL.createObjectURL(file)
+    return { key: preview, id: null, file, preview, name: file.name }
+  })
+  photos.value[key] = [...photos.value[key], ...additions]
+  const messages = []
+  if (selection.unsupported) messages.push('仅支持 JPG、PNG、WebP 图片')
+  if (selection.overLimit) messages.push('每组最多 ' + maxImagesPerGroup + ' 张，本次仅添加了 ' + additions.length + ' 张')
+  photoMessages[key] = messages.length ? messages.join('；') + '。' : ''
+  clearWriteFeedback()
+}
+
+function removePhoto(key, index) {
+  const [removed] = photos.value[key].splice(index, 1)
+  if (removed?.preview) URL.revokeObjectURL(removed.preview)
+  photoMessages[key] = ''
+  clearWriteFeedback()
+}
+
+function imageIds() {
+  return Object.fromEntries(imageGroups.map((group) => [
+    group.key,
+    photos.value[group.key].map((photo) => photo.id).filter(Boolean),
+  ]))
+}
+
+const previewGroups = computed(() => imageGroups
+  .map((group) => ({ ...group, items: photos.value[group.key] }))
+  .filter((group) => group.items.length))
+
+onScopeDispose(releasePreviews)
 watch(data, (item) => {
   checked.value = false
   form.value = item ? {
@@ -48,11 +121,9 @@ watch(data, (item) => {
     beforeCheckInRatio: item.cancellationRuleOverride?.beforeCheckInRatio ?? '',
     afterCheckInRatio: item.cancellationRuleOverride?.afterCheckInRatio ?? '',
   } : { ...blank }
+  setPhotos(item?.environmentImages, item?.foodImages)
 })
-watch(form, () => {
-  notice.value = ''
-  saveError.value = null
-}, { deep: true })
+watch(form, clearWriteFeedback, { deep: true })
 
 function step(amount) {
   const current = Math.trunc(Number(form.value.defaultCapacity))
@@ -68,8 +139,21 @@ async function submit() {
   }
   await run(async (signal) => {
     const currentId = id.value
-    const result = await saveService(currentId, servicePayload(form.value), signal)
-    if (!currentId) await router.replace({ name: 'institution-capacity', params: { id: result.id } })
+    stage.value = 'save'
+    for (const group of imageGroups) {
+      for (const photo of photos.value[group.key]) {
+        if (photo.id || !photo.file) continue
+        stage.value = 'upload'
+        photo.id = String((await uploadMedia(photo.file, 'SERVICE_PACKAGE_IMAGE', signal)).id)
+      }
+    }
+    stage.value = 'save'
+    const result = await saveService(currentId, servicePayload(form.value, imageIds()), signal)
+    if (!currentId) {
+      await router.replace({ name: 'institution-capacity', params: { id: result.id } })
+      return
+    }
+    setPhotos(result.environmentImages, result.foodImages)
   }, '套餐已保存。')
 }
 </script>
@@ -114,6 +198,16 @@ async function submit() {
                 <small v-if="invalid.description" id="pkg-description-error" class="field-error">{{ invalid.description }}</small>
               </div>
             </div>
+          </section>
+          <section>
+            <h2><ImagePlus :size="19" aria-hidden="true" />环境与饮食</h2>
+            <div class="pkg-photo-groups">
+              <PackageImageGroup v-for="group in imageGroups" :key="group.key" :title="group.title" :hint="group.hint"
+                :add-label="group.addLabel" :icon="group.icon" :items="photos[group.key]" :max="maxImagesPerGroup"
+                :disabled="saving" :message="photoMessages[group.key]"
+                @add="(files) => addPhotos(group.key, files)" @remove="(index) => removePhoto(group.key, index)" />
+            </div>
+            <p class="pkg-note"><Info :size="15" aria-hidden="true" />图片为选填，只用于展示当前套餐，不会同步到机构相册。</p>
           </section>
           <section>
             <h2><Coins :size="19" aria-hidden="true" />价格与容量</h2>
@@ -165,6 +259,21 @@ async function submit() {
           </div>
           <h3>{{ form.name.trim() || '未命名套餐' }}</h3>
           <p>{{ form.description.trim() || '填写服务说明后，可在这里预览。' }}</p>
+          <div v-if="previewGroups.length" class="pkg-preview-media">
+            <div v-for="group in previewGroups" :key="group.key" class="pkg-preview-group">
+              <p class="pkg-preview-media-label">
+                <span><component :is="group.icon" :size="15" aria-hidden="true" />{{ group.title }}</span>
+                <small>{{ group.items.length }} 张</small>
+              </p>
+              <ul class="plain-list">
+                <li v-for="(photo, index) in group.items.slice(0, 3)" :key="photo.key">
+                  <img v-if="photo.preview" :src="photo.preview" :alt="photo.name || group.title + ' ' + (index + 1)" />
+                  <PrivateMedia v-else :id="photo.id" :label="group.title + ' ' + (index + 1)" eager />
+                </li>
+                <li v-if="group.items.length > 3" class="pkg-preview-more" aria-hidden="true">+{{ group.items.length - 3 }}</li>
+              </ul>
+            </div>
+          </div>
           <dl>
             <div><dt>每晚价格</dt><dd><MoneyAmount :value="errors.nightlyPrice ? null : form.nightlyPrice" /></dd></div>
             <div><dt>宠物类型</dt><dd>{{ speciesName(form.petSpecies) || '待选择' }}</dd></div>
@@ -177,7 +286,7 @@ async function submit() {
             <div class="actions">
               <RouterLink v-if="!saving" class="button button-quiet" :to="back">取消</RouterLink>
               <button class="button button-primary" type="submit" :disabled="saving">
-                {{ saving ? '正在保存…' : id ? '保存套餐' : '创建并设置日容量' }}
+                {{ saving ? (stage === 'upload' ? '正在上传图片…' : '正在保存…') : id ? '保存套餐' : '创建并设置日容量' }}
                 <component :is="id ? Check : ArrowRight" :size="17" aria-hidden="true" />
               </button>
             </div>

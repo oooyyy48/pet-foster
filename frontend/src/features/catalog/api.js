@@ -6,6 +6,6 @@ export const publicService = (id, signal) => http.get('/services/' + id, { signa
 export const availability = (id, params, signal) => http.get('/services/' + id + '/availability', { params, signal, authRequired: false })
 
 export function publicImage(path) {
-  if (!/^\/api\/v1\/institutions\/\d+\/media\/\d+$/.test(path)) return undefined
+  if (!/^\/api\/v1\/(?:institutions\/\d+|services\/\d+)\/media\/\d+$/.test(path)) return undefined
   return apiBase.replace(/\/$/, '') + path.slice('/api/v1'.length)
 }

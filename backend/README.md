@@ -31,7 +31,7 @@ IntelliJ IDEA 打开仓库根目录后，在 Maven 面板关联 `backend/pom.xml
 
 ## 将已有数据库交给 Flyway
 
-确认 `DB_URL` 指向已有本项目业务表、且没有 `flyway_schema_history` 的数据库，备份后停止旧版服务。使用上面的数据库连接配置，并仅在首次启动启用基线。Flyway 将既有表视作版本 1，再顺序执行 V2 至 V14。已生成的恢复码、凭据版本和已保存的平台配置会保留。
+确认 `DB_URL` 指向已有本项目业务表、且没有 `flyway_schema_history` 的数据库，备份后停止旧版服务。使用上面的数据库连接配置，并仅在首次启动启用基线。Flyway 将既有表视作版本 1，再顺序执行 V2 至 V15。已生成的恢复码、凭据版本和已保存的平台配置会保留。
 
 ```powershell
 $env:SPRING_FLYWAY_BASELINE_ON_MIGRATE = 'true'
@@ -44,13 +44,15 @@ try {
 
 迁移账号需要业务表的读写权限及创建或修改表、索引和存储过程的权限。启动后可以查询 `SELECT version, description, type, success FROM flyway_schema_history ORDER BY installed_rank;`。已有库的版本 1 记录类型为 `BASELINE`，其余为 `SQL`。V2 发现同一个账号在两张表里的昵称冲突时会停止迁移。核对并同步两处昵称后，先用同版本 Flyway 在目标库执行 `repair` 清除失败记录，再次启动。
 
-V4 增加宠物照片关联，V5 增加模拟账务，V6 增加客服答复元数据及反馈。已经应用的脚本须保持原样，以便 Flyway 验证校验和。应用启动先完成 Flyway 迁移，再执行管理员初始化。LangGraph4j checkpoint 表仍由 saver 管理，`demo.sql` 可在本地迁移完成后按需导入。
+V4 增加宠物照片关联，V5 增加模拟账务，V6 增加客服答复元数据及反馈，V15 增加套餐图片关联。已经应用的脚本须保持原样，以便 Flyway 验证校验和。应用启动先完成 Flyway 迁移，再执行管理员初始化。LangGraph4j checkpoint 表仍由 saver 管理，`demo.sql` 可在本地迁移完成后按需导入。
 
 V11 给机构增加坐标系标记，既有经纬度数值不变，初始标记为 `LEGACY_UNVERIFIED`。这样的记录保留在普通列表和历史快照中，不参与地图标记、区域或距离筛选；机构可通过改址申请重新选点并复核。重新导入 `demo.sql` 不会覆盖已存在的机构位置；不要仅修改旧记录的坐标系标记来启用地图。
 
 V12 增加机构店员账户绑定与员工操作审计。旧机构主账号继续作为唯一店长，无需为既有账号回填；机构、历史订单、结算和钱包归属不变。发布时先备份、应用迁移，并同时更新后端与前端；开放员工创建前确认所有旧后端已停止服务。创建店员后不要回滚到不识别 `staff_institution_id` 的后端，应前向修复。
 
 V13 增加评价治理。V14 迁移订单聊天与可还原未读，增设咨询、阅读状态、图片绑定。发布前备份数据库和媒体，停止旧服务写入，在副本验证升级。不要同时运行两版服务。详见 [实施方案及恢复步骤](../docs/消息中心开发实施方案.md)。
+
+V15 增加套餐环境照片与饮食图片。`media_file` 新增 `SERVICE_PACKAGE_IMAGE` 用途，`service_package_media` 保存套餐、文件、分组和顺序；一张图片只能绑定一个套餐。套餐创建和更新事务会整组替换关联，移除图片只解除关联，等待媒体清理任务回收。公开图片路由为 `GET /api/v1/services/{id}/media/{fileId}`，仅在机构审核通过、账号启用、套餐启用且未归档且图片仍绑定时返回文件。升级时先备份数据库和媒体目录；停用或归档套餐不会删除图片，恢复并重新启用后图片可再次显示。
 
 验证带历史数据的升级时，将 `FOSTER_TEST_UPGRADE_DB_URL` 指向另一个专用空测试库，运行 `.\mvnw.cmd -Dtest=InstitutionStaffMigrationMySqlTest test`；测试先建 V11 并写入测试数据，依次升级至 V13，写入交错的新旧已读记录，再迁移至 V14。
 
@@ -98,12 +100,12 @@ V8 增加续住关联与订单沟通，V9 将既有管理员的运营操作分�
 | `POST/GET /institution/review-submissions` | 提交 `profile` 和 `documents`，或分页读取本机构审核历史。文档项含 `documentType` 与 `fileId`。驳回后提交会生成新批次 |
 | `GET /admin/institutions/reviews`、`GET/PATCH /admin/institutions/reviews/{id}` | 默认列出待审批次，可传 `status`。审批提交 `decision`（`APPROVED` 或 `REJECTED`）与非空 `note`，同步写入审计和通知待投递任务 |
 | `PUT /institution/profile/environment-media` | 传入有序的 `fileIds` 替换机构环境图，传空列表移除关联 |
-| `GET/POST /institution/services`、`GET/PUT /institution/services/{id}`、`PATCH /institution/services/{id}/status`、`DELETE /institution/services/{id}`、`POST /institution/services/{id}/restore` | 创建、读取、改价、启停、归档和恢复套餐。新套餐为 `INACTIVE`，机构审核通过后可设为 `ACTIVE`；启用要求未来 30 天内至少有一个可售日期。归档会同时停用套餐，存在未结束预约时拒绝归档；列表用 `archived=true` 查看已归档套餐 |
+| `GET/POST /institution/services`、`GET/PUT /institution/services/{id}`、`PATCH /institution/services/{id}/status`、`DELETE /institution/services/{id}`、`POST /institution/services/{id}/restore` | 创建、读取、改价、启停、归档和恢复套餐。新套餐为 `INACTIVE`，机构审核通过后可设为 `ACTIVE`；启用要求未来 30 天内至少有一个可售日期。归档会同时停用套餐，存在未结束预约时拒绝归档；列表用 `archived=true` 查看已归档套餐。创建和更新可携带 `environmentFileIds`、`foodFileIds`，整组替换图片；响应返回私有的图片地址 |
 | `GET/PUT /institution/services/{id}/capacity-days` | 读取按日容量或批量设置。范围使用 `checkIn`、`checkOut`，写入可选 `capacity`。省略容量时只开放缺失日期，使用套餐默认容量。显式容量低于任意一晚已占数量时整批失败 |
-| `GET /institutions`、`GET /institutions/{id}` | 列表和地图共用搜索接口。公开详情返回营业时间、位置、评分、环境图 URL 和有效套餐 |
-| `GET /services/{id}`、`GET /services/{id}/availability` | 读取可公开套餐与日期区间的逐日可用量。顶层 `available` 为整段可用量的最小值。未开放的日期显示 `open=false`，可用量为 0 |
+| `GET /institutions`、`GET /institutions/{id}` | 列表和地图共用搜索接口。公开详情返回营业时间、位置、评分、环境图 URL 和有效套餐；套餐中的图片使用公开地址 |
+| `GET /services/{id}`、`GET /services/{id}/availability`、`GET /services/{id}/media/{fileId}` | 读取可公开套餐、日期区间的逐日可用量和套餐图片。顶层 `available` 为整段可用量的最小值。未开放的日期显示 `open=false`，可用量为 0。图片只在机构审核通过、账号启用、套餐启用且未归档且图片仍绑定时返回 |
 
-机构资料字段为 `name`、`description`、六位 `cityCode`、`address`、`longitude`、`latitude`、IANA `timeZone`、`contactName`、`contactPhone`、`openingHours`。营业时间示例为 `{"MON":"09:00-18:00","SUN":"CLOSED"}`。套餐字段为 `name`、`petSpecies`、`nightlyPrice`、`defaultCapacity`、`description` 和可选的 `cancellationRuleOverride`；规则对象包含 `beforeCheckInRatio`、`afterCheckInRatio`，可选 `version` 和 `roundingMode`，留空时使用平台默认规则。机构套餐列表和详情返回 `cancellationRuleOverride`；列表还会返回未来 30 天可售天数 `bookableDays`。返回的价格使用十进制字符串。
+机构资料字段为 `name`、`description`、六位 `cityCode`、`address`、`longitude`、`latitude`、IANA `timeZone`、`contactName`、`contactPhone`、`openingHours`。营业时间示例为 `{"MON":"09:00-18:00","SUN":"CLOSED"}`。套餐字段为 `name`、`petSpecies`、`nightlyPrice`、`defaultCapacity`、`description` 和可选的 `cancellationRuleOverride`；规则对象包含 `beforeCheckInRatio`、`afterCheckInRatio`，可选 `version` 和 `roundingMode`，留空时使用平台默认规则。环境照片和饮食图片分别提交为 `environmentFileIds`、`foodFileIds`，可选且每组最多 6 个由当前机构所有者以 `SERVICE_PACKAGE_IMAGE` 用途上传的文件 ID；PUT 整体替换，空数组表示清空。响应新增 `environmentImages` 与 `foodImages`，值是图片地址。机构套餐列表和详情返回 `cancellationRuleOverride`；列表还会返回未来 30 天可售天数 `bookableDays`。返回的价格使用十进制字符串。
 
 公开搜索支持 `cityCode`、`keyword`、`petSpecies`、`minPrice`、`maxPrice`、`minRating`、`checkIn`、`checkOut`、`longitude`、`latitude`、`radiusKm` 和 `sort`。排序可选 `RATING`、`PRICE`、`DISTANCE`，默认按评分排序。距离排序和半径筛选需要同时传经纬度。分页参数为 `page` 和 `pageSize`，默认 1 和 20，单页最多 100 条。
 

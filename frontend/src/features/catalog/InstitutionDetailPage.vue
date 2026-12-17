@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, MapPin, MessageSquareText, PawPrin
 import WeeklyHours from '@/features/institution/WeeklyHours.vue'
 import SectionLinks from '@/features/institution/SectionLinks.vue'
 import EnvironmentGallery from './EnvironmentGallery.vue'
+import ServiceMediaGallery from './ServiceMediaGallery.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import FavoriteToggle from '@/features/community/FavoriteToggle.vue'
 import ReviewList from '@/features/community/ReviewList.vue'
@@ -126,6 +127,7 @@ function search() {
                   <div class="service-main">
                     <div class="service-title"><h3>{{ item.name }}</h3><span>{{ speciesName(item.petSpecies) }}</span></div>
                     <p v-if="item.description" class="preserve-lines">{{ item.description }}</p>
+                    <ServiceMediaGallery :environment-images="item.environmentImages" :food-images="item.foodImages" :name="item.name" />
                   </div>
                   <div class="service-action">
                     <span><MoneyAmount :value="item.nightlyPrice" /> / 晚</span>

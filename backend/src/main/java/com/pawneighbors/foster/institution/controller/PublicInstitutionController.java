@@ -50,6 +50,13 @@ public class PublicInstitutionController {
                 .body(media.resource(file));
     }
 
+    @GetMapping("/services/{id}/media/{fileId}")
+    public ResponseEntity<Resource> serviceImage(@PathVariable @Positive long id, @PathVariable @Positive long fileId) {
+        var file = institutions.requirePublicPackageImage(id, fileId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(file.mimeType()))
+                .body(media.resource(file));
+    }
+
     @GetMapping("/services/{id}")
     public ApiResponse<ServicePackageResponse> service(@PathVariable @Positive long id) {
         return ApiResponse.success(institutions.packageDetail(id));

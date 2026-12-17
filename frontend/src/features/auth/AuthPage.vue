@@ -1,12 +1,12 @@
 <script setup>
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElButton, ElForm, ElFormItem, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
+import { ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/form/style/css'
 import 'element-plus/es/components/input/style/css'
-import 'element-plus/es/components/radio-button/style/css'
-import { gsap } from 'gsap'
+import { ArrowRight, House, Mail, PawPrint, ShieldCheck, Smartphone, UserRound } from 'lucide-vue-next'
+import AuthSecretInput from './AuthSecretInput.vue'
 import { isCanceled } from '@/shared/api/http'
 import { resolveRedirect, roleHome, roleName } from '@/app/router/access'
 import { site } from '@/shared/config/site'
@@ -21,21 +21,29 @@ const session = useSessionStore()
 const registering = computed(() => route.name === 'register')
 const recovery = ref(false)
 const mode = computed(() => registering.value ? 'register' : recovery.value ? 'recovery' : 'login')
-const title = computed(() => ({ register: '注册账号', recovery: '找回密码', login: '登录' })[mode.value])
+const title = computed(() => ({ register: '加入爪爪邻居', recovery: '找回密码', login: '欢迎回来' })[mode.value])
+const roleIcons = { CUSTOMER: PawPrint, INSTITUTION: House, ADMIN: ShieldCheck }
+const roles = computed(() => Object.keys(roleName).filter(role => !registering.value || role !== 'ADMIN'))
 const redirect = computed(() => resolveRedirect(router, route.query.redirect))
 const supportUrl = site.email ? 'mailto:' + site.email : site.phone ? 'tel:' + site.phone : ''
 
 const form = reactive({ role: 'CUSTOMER', identifier: '', phone: '', nickname: '', email: '',
   password: '', confirmPassword: '', recoveryCode: '' })
 const illustration = computed(() => registering.value ? 'register' : form.role)
+const subtitle = computed(() => {
+  if (recovery.value) return '输入保存的一次性恢复码，设置新密码。'
+  if (registering.value) return form.role === 'INSTITUTION'
+    ? '创建机构账号，登录后可提交入驻资料。'
+    : '创建宠物主人账号，预约宠物寄养。'
+  if (form.role === 'INSTITUTION') return '店员请使用店长开通账号时登记的手机号。'
+  if (form.role === 'ADMIN') return '使用管理员账号登录平台后台。'
+  return '登录爪爪邻居，查看宠物的寄养动态。'
+})
 const formElement = ref()
 const heading = ref()
 const sheet = ref()
-const stage = ref()
-const feed = ref()
 const formError = ref()
 const pending = ref(false)
-const switching = ref(false)
 const error = ref(null)
 const notice = ref('')
 let submission
@@ -63,69 +71,6 @@ function targetRoute(name) {
   }
 }
 
-function clearStage() {
-  if (!stage.value) return
-  stage.value.style.removeProperty('height')
-  stage.value.style.removeProperty('overflow')
-}
-
-function finishSwitch() {
-  switching.value = false
-  motion = undefined
-  clearStage()
-}
-
-function stopMotion() {
-  motion?.kill()
-  motion = undefined
-  switching.value = false
-  clearStage()
-}
-
-async function requestMode(name, event) {
-  if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event.button > 0) return
-  event?.preventDefault()
-  if (switching.value || pending.value || (mode.value === name && !recovery.value)) return
-  clearRequest()
-
-  if (reduced.matches || !sheet.value || !stage.value) {
-    recovery.value = false
-    await router.push(targetRoute(name))
-    return
-  }
-
-  switching.value = true
-  stage.value.style.height = stage.value.getBoundingClientRect().height + 'px'
-  stage.value.style.overflow = 'hidden'
-  motion = gsap.timeline({
-    onComplete: async () => {
-      recovery.value = false
-      try {
-        await router.push(targetRoute(name))
-      } catch {
-        finishSwitch()
-      }
-    },
-  })
-    .to(sheet.value, {
-      xPercent: 7,
-      scaleX: .72,
-      clipPath: 'inset(0 0 0 100%)',
-      opacity: .35,
-      transformOrigin: '100% 50%',
-      duration: .34,
-      ease: 'power2.in',
-    })
-    .to(feed.value, {
-      xPercent: 3,
-      scaleX: .08,
-      opacity: .1,
-      transformOrigin: '100% 50%',
-      duration: .2,
-      ease: 'power1.in',
-    }, 0)
-}
-
 watch(() => route.fullPath, () => {
   clearRequest()
   recovery.value = false
@@ -134,47 +79,27 @@ watch(() => route.fullPath, () => {
   form.role = [route.query.role, targetRole].find(role => Object.hasOwn(roleName, role) && (!registering.value || role !== 'ADMIN')) || 'CUSTOMER'
 }, { immediate: true })
 
+// Measure before Vue replaces the form so a change of mode never delays navigation.
+function stopMotion() {
+  motion?.cancel()
+}
+
 watch(mode, async () => {
-  motion?.kill()
+  const card = sheet.value
+  const before = card.offsetHeight
+  stopMotion()
   await nextTick()
   heading.value?.focus({ preventScroll: true })
-  if (reduced.matches || !switching.value || !sheet.value || !stage.value) {
-    if (switching.value) finishSwitch()
-    return
-  }
-  const startHeight = Number.parseFloat(stage.value.style.height)
-  const targetHeight = Math.ceil(
-    sheet.value.getBoundingClientRect().height + feed.value.getBoundingClientRect().height,
+  if (reduced.matches || !card.isConnected || before === card.offsetHeight) return
+  motion = card.animate(
+    [{ height: before + 'px' }, { height: card.offsetHeight + 'px' }],
+    { duration: 300, easing: 'cubic-bezier(.22, 1, .36, 1)' },
   )
-  motion = gsap.timeline()
-    .fromTo(sheet.value, {
-      xPercent: 5,
-      scaleX: .86,
-      clipPath: 'inset(0 0 0 100%)',
-      opacity: .4,
-      transformOrigin: '0% 50%',
-    }, {
-      xPercent: 0,
-      scaleX: 1,
-      clipPath: 'inset(0 0 0 0%)',
-      opacity: 1,
-      duration: .62,
-      ease: 'expo.out',
-      clearProps: 'transform,opacity,clipPath',
-    })
-    .fromTo(feed.value, { scaleX: .12, opacity: .2, transformOrigin: '0% 50%' },
-      { scaleX: 1, opacity: 1, duration: .46, ease: 'power3.out', clearProps: 'transform,opacity' }, 0)
-    .fromTo(stage.value, { height: startHeight }, {
-      height: targetHeight,
-      duration: .52,
-      ease: 'power3.out',
-    }, 0)
-    .eventCallback('onComplete', finishSwitch)
 })
 reduced.addEventListener('change', stopMotion)
 onUnmounted(() => {
   submission?.abort()
-  motion?.kill()
+  stopMotion()
   reduced.removeEventListener('change', stopMotion)
 })
 
@@ -185,13 +110,13 @@ const check = (test, message) => ({
 })
 const required = message => check(value => Boolean(value?.trim()), message)
 const maxBytes = value => encoder.encode(value).length <= 72
-const strongPassword = value => value.trim() && [...value].length >= 8 && maxBytes(value)
+const strongPassword = value => value.trim() && [...value].length >= 8
 const rules = computed(() => ({
   identifier: [required('请输入手机号、邮箱或昵称。')],
   phone: [check(value => /^(?:\+86|0086)?1[3-9][0-9]{9}$/.test(value.trim()), '请输入有效的中国大陆手机号。')],
   email: [check(value => !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()), '请输入有效的邮箱地址。')],
   password: registering.value || recovery.value
-    ? [check(strongPassword, '密码至少 8 个字符，且最多 72 个 UTF-8 字节。')]
+    ? [check(strongPassword, '请至少输入 8 个字符。'), check(maxBytes, '密码最多可包含 72 个 UTF-8 字节。')]
     : [required('请输入密码。'), check(maxBytes, '密码最多可包含 72 个 UTF-8 字节。')],
   confirmPassword: [check(value => Boolean(value) && value === form.password, '两次输入的密码不一致。')],
   recoveryCode: [check(value => /^[A-Za-z0-9_-]{32}$/.test(value.trim()), '请输入保存的 32 位恢复码。')],
@@ -259,91 +184,100 @@ async function submit() {
 </script>
 
 <template>
-  <section class="auth-page">
-    <AuthIllustration :scene="illustration" />
-    <div class="auth-sheet" :class="{ 'is-switching': switching }" aria-labelledby="auth-heading">
-      <nav class="auth-bookmarks" aria-label="账号入口">
-        <a v-if="registering" class="auth-bookmark" :href="router.resolve(targetRoute('login')).href"
-          @click="requestMode('login', $event)">登录</a>
-        <span v-else class="auth-bookmark is-active" aria-current="page">登录</span>
-        <a v-if="!registering" class="auth-bookmark" :href="router.resolve(targetRoute('register')).href"
-          @click="requestMode('register', $event)">注册</a>
-        <span v-else class="auth-bookmark is-active" aria-current="page">注册</span>
-      </nav>
-      <div ref="stage" class="auth-stage">
-        <div ref="feed" class="auth-feed" aria-hidden="true"></div>
-        <div :key="mode" ref="sheet" class="auth-paper">
-          <header class="auth-heading">
-            <h1 id="auth-heading" ref="heading" tabindex="-1">{{ title }}</h1>
-            <p>{{ mode === 'register' ? '填写账号资料，创建账号。' :
-              mode === 'recovery' ? '输入你保存的一次性恢复码，再设置新密码。' : '请选择身份，再填写账号和密码。' }}</p>
-          </header>
+  <section class="auth-page" :data-mode="mode" aria-labelledby="auth-heading">
+    <div class="auth-art" aria-hidden="true">
+      <p class="auth-slogan">你安心出发，<span>它自在住下</span></p>
+      <AuthIllustration :scene="illustration" />
+    </div>
 
-          <p v-if="notice" class="auth-notice" role="status">{{ notice }}</p>
-          <p v-else-if="mode === 'login' && route.query.passwordChanged === '1'" class="auth-notice" role="status">密码已更新，请使用新密码登录。</p>
-          <p v-else-if="mode === 'login' && route.query.registered === '1'" class="auth-notice" role="status">账号已创建，请登录。</p>
-          <p v-else-if="mode === 'login' && route.query.reason === 'expired'" class="auth-notice" role="status">会话已失效，请重新登录。</p>
+    <div ref="sheet" class="auth-sheet">
+      <div :key="mode" class="auth-content">
+        <header class="auth-heading">
+          <h1 id="auth-heading" ref="heading" tabindex="-1">
+            {{ title }}<PawPrint aria-hidden="true" />
+          </h1>
+          <p id="auth-description">{{ subtitle }}</p>
+        </header>
 
-          <ElForm ref="formElement" :model="form" :rules="rules" :disabled="pending"
-            class="auth-form" label-position="top" novalidate :aria-busy="pending" @submit.prevent="submit">
-            <ElFormItem v-if="!recovery" label="身份" prop="role" class="auth-role">
-              <ElRadioGroup id="auth-role" v-model="form.role" aria-label="身份">
-                <ElRadioButton v-for="(label, role) in roleName" v-show="role !== 'ADMIN' || !registering"
-                  :key="role" :value="role"><span class="auth-role-mark" aria-hidden="true"></span>{{ label }}</ElRadioButton>
-              </ElRadioGroup>
+        <p v-if="notice" class="auth-notice" role="status">{{ notice }}</p>
+        <p v-else-if="mode === 'login' && route.query.passwordChanged === '1'" class="auth-notice" role="status">密码已更新，请使用新密码登录。</p>
+        <p v-else-if="mode === 'login' && route.query.registered === '1'" class="auth-notice" role="status">账号已创建，请登录。</p>
+        <p v-else-if="mode === 'login' && route.query.reason === 'expired'" class="auth-notice" role="status">会话已失效，请重新登录。</p>
+
+        <ElForm ref="formElement" :model="form" :rules="rules" :disabled="pending"
+          class="auth-form" label-position="top" novalidate hide-required-asterisk
+          :aria-busy="pending" @submit.prevent="submit">
+          <div v-if="!recovery" class="auth-roles" role="radiogroup" aria-label="身份"
+            :style="{ '--count': roles.length, '--index': roles.indexOf(form.role) }">
+            <label v-for="role in roles" :key="role">
+              <input v-model="form.role" type="radio" name="role" :value="role" :disabled="pending" @change="error = null" />
+              <component :is="roleIcons[role]" :size="17" aria-hidden="true" />
+              <span>{{ roleName[role] }}</span>
+            </label>
+          </div>
+
+          <ElFormItem v-if="registering" label="手机号" prop="phone" for="auth-phone" required>
+            <ElInput id="auth-phone" v-model="form.phone" type="tel" inputmode="tel" autocomplete="username"
+              :prefix-icon="Smartphone" placeholder="请输入手机号" maxlength="32" />
+          </ElFormItem>
+          <ElFormItem v-else-if="recovery" label="恢复码" prop="recoveryCode" for="auth-recoveryCode" required>
+            <AuthSecretInput id="auth-recoveryCode" v-model="form.recoveryCode" label="恢复码" :disabled="pending"
+              autocomplete="off" placeholder="输入 32 位恢复码" maxlength="64" />
+          </ElFormItem>
+          <ElFormItem v-else prop="identifier" for="auth-identifier" required>
+            <template #label>账号<span class="auth-sr-only">（手机号、邮箱或昵称）</span></template>
+            <ElInput id="auth-identifier" v-model="form.identifier" autocomplete="username" maxlength="254"
+              :prefix-icon="UserRound" placeholder="手机号、邮箱或昵称"
+              :aria-describedby="form.role === 'INSTITUTION' ? 'auth-description' : undefined" />
+          </ElFormItem>
+
+          <div :class="{ 'auth-pair': registering }">
+            <ElFormItem :label="recovery ? '新密码' : '密码'" prop="password" for="auth-password" required>
+              <AuthSecretInput id="auth-password" v-model="form.password" :label="recovery ? '新密码' : '密码'" :disabled="pending"
+                :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+                :placeholder="mode === 'login' ? '请输入密码' : '至少 8 个字符'" />
+              <button v-if="mode === 'login'" class="auth-link auth-forgot" type="button" :disabled="pending" @click="startRecovery">忘记密码？</button>
             </ElFormItem>
-
-            <template v-if="registering">
-              <ElFormItem label="手机号" prop="phone" for="auth-phone" required>
-                <ElInput id="auth-phone" v-model="form.phone" type="tel" inputmode="tel" autocomplete="username" maxlength="32" />
-              </ElFormItem>
-              <div class="auth-pair">
-                <ElFormItem label="昵称（选填）" prop="nickname" for="auth-nickname">
-                  <ElInput id="auth-nickname" v-model="form.nickname" autocomplete="nickname" maxlength="80" />
-                </ElFormItem>
-                <ElFormItem label="邮箱（选填）" prop="email" for="auth-email">
-                  <ElInput id="auth-email" v-model="form.email" type="email" autocomplete="email" maxlength="254" />
-                </ElFormItem>
-              </div>
-            </template>
-            <ElFormItem v-else-if="!recovery" label="账号（手机号、邮箱或昵称）" prop="identifier" for="auth-identifier" required>
-              <ElInput id="auth-identifier" v-model="form.identifier" autocomplete="username" maxlength="254"
-                :aria-describedby="form.role === 'INSTITUTION' ? 'staff-sign-in-hint' : undefined" />
-              <small v-if="form.role === 'INSTITUTION'" id="staff-sign-in-hint">店员请使用店长开通账号时登记的手机号。</small>
+            <ElFormItem v-if="registering || recovery" label="确认密码" prop="confirmPassword" for="auth-confirmPassword" required>
+              <AuthSecretInput id="auth-confirmPassword" v-model="form.confirmPassword" label="确认密码" :disabled="pending"
+                autocomplete="new-password" placeholder="再次输入密码" />
             </ElFormItem>
+          </div>
 
-            <ElFormItem v-if="recovery" label="恢复码" prop="recoveryCode" for="auth-recoveryCode" required>
-              <ElInput id="auth-recoveryCode" v-model="form.recoveryCode" type="password" show-password
-                autocomplete="off" :spellcheck="false" maxlength="64" />
+          <div v-if="registering" class="auth-pair">
+            <ElFormItem prop="nickname" for="auth-nickname">
+              <template #label>昵称<span class="auth-optional">选填</span></template>
+              <ElInput id="auth-nickname" v-model="form.nickname" autocomplete="nickname" :prefix-icon="UserRound"
+                placeholder="怎么称呼你" maxlength="80" />
             </ElFormItem>
+            <ElFormItem prop="email" for="auth-email">
+              <template #label>邮箱<span class="auth-optional">选填</span></template>
+              <ElInput id="auth-email" v-model="form.email" type="email" autocomplete="email" :prefix-icon="Mail"
+                placeholder="请输入邮箱" maxlength="254" />
+            </ElFormItem>
+          </div>
 
-            <div :class="{ 'auth-pair': registering }">
-              <ElFormItem :label="recovery ? '新密码' : '密码'" prop="password" for="auth-password" required>
-                <ElInput id="auth-password" v-model="form.password" type="password" show-password
-                  :autocomplete="registering || recovery ? 'new-password' : 'current-password'"
-                  :placeholder="registering || recovery ? '至少 8 个字符' : undefined" />
-              </ElFormItem>
-              <ElFormItem v-if="registering || recovery" label="确认密码" prop="confirmPassword" for="auth-confirmPassword" required>
-                <ElInput id="auth-confirmPassword" v-model="form.confirmPassword" type="password" show-password autocomplete="new-password" />
-              </ElFormItem>
-            </div>
-
-            <div v-if="error" ref="formError" class="form-error" role="alert" tabindex="-1">
-              <p>{{ error.message }}</p>
-              <p v-if="error.requestId" class="status-reference">请求编号 {{ error.requestId }}</p>
-            </div>
-            <div class="auth-actions">
-              <ElButton type="primary" native-type="submit" :loading="pending">
-                {{ registering ? '创建账号' : recovery ? '设置新密码' : '登录' }}
-              </ElButton>
-              <button v-if="mode === 'login'" class="auth-link" type="button" @click="startRecovery">忘记密码？</button>
-            </div>
-          </ElForm>
-          <p v-if="recovery" class="auth-recovery-help">
-            <template v-if="supportUrl">没有恢复码时，请<a :href="supportUrl">联系平台客服</a>核验身份。</template>
-            <template v-else>自助找回需要使用事先保存的恢复码。</template>
-          </p>
-          <button v-if="recovery" class="auth-link auth-back" type="button" @click="returnToLogin">返回登录</button>
+          <div v-if="error" ref="formError" class="form-error" role="alert" tabindex="-1">
+            <p>{{ error.message }}</p>
+            <p v-if="error.requestId" class="status-reference">请求编号 {{ error.requestId }}</p>
+          </div>
+          <ElButton class="auth-submit" type="primary" native-type="submit" :loading="pending">
+            {{ registering ? '创建账号' : recovery ? '设置新密码' : '登录' }}
+            <ArrowRight v-if="!pending" :size="19" aria-hidden="true" />
+          </ElButton>
+        </ElForm>
+        <p v-if="recovery" class="auth-recovery-help">
+          <template v-if="supportUrl">没有恢复码时，请<a :href="supportUrl">联系平台客服</a>核验身份。</template>
+          <template v-else>自助找回需要使用事先保存的恢复码。</template>
+        </p>
+        <div class="auth-switch">
+          <button v-if="recovery" class="auth-link" type="button" :disabled="pending" @click="returnToLogin">返回登录</button>
+          <template v-else>
+            {{ registering ? '已有账号？' : '还没有账号？' }}
+            <RouterLink class="auth-link" :to="targetRoute(registering ? 'login' : 'register')">
+              {{ registering ? '立即登录' : '立即注册' }}
+            </RouterLink>
+          </template>
         </div>
       </div>
     </div>
